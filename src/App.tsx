@@ -75,7 +75,7 @@ const AppContent: React.FC = () => {
         });
 
         if (error) {
-            showError('حدث خطأ أثناء إنشاء الحساب');
+            showError(error.message || 'حدث خطأ أثناء إنشاء الحساب');
             throw error;
         }
 

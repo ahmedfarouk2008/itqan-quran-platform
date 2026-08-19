@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, Users, GraduationCap } from 'lucide-react';
+import { Activity, Users, GraduationCap, X } from 'lucide-react';
 import { useStudents, useTeachers, useAllSessions } from '../../hooks';
+import { useAuth } from '../../contexts/AuthContext';
 import { Session } from '../../lib/firebase';
 import { computeSessionStats, regularityRate, SessionStatsCounts } from '../../utils/sessionStats';
+import StudentProgressCard from '../Shared/StudentProgressCard';
 import '../../styles/pages/admin.css';
 
 type ViewMode = 'students' | 'teachers';
@@ -15,10 +17,12 @@ const RegularityBadge: React.FC<{ stats: SessionStatsCounts }> = ({ stats }) => 
 };
 
 const AdminMonitoringPage: React.FC = () => {
-    const { students, isLoading: studentsLoading } = useStudents();
+    const { students, isLoading: studentsLoading, updateStudent } = useStudents();
     const { teachers, isLoading: teachersLoading } = useTeachers();
     const { sessions, isLoading: sessionsLoading } = useAllSessions();
+    const { profile: authProfile } = useAuth();
     const [view, setView] = useState<ViewMode>('students');
+    const [viewingStudentId, setViewingStudentId] = useState<string | null>(null);
 
     const isLoading = studentsLoading || teachersLoading || sessionsLoading;
 
@@ -56,6 +60,10 @@ const AdminMonitoringPage: React.FC = () => {
         }
         return map;
     }, [students]);
+
+    const viewingStudent = useMemo(() =>
+        students.find((s) => s.id === viewingStudentId) || null,
+        [students, viewingStudentId]);
 
     return (
         <div className="admin-page animate-fadeIn">
@@ -104,6 +112,7 @@ const AdminMonitoringPage: React.FC = () => {
                                         <th>اعتذر</th>
                                         <th>فاتت</th>
                                         <th>الانتظام</th>
+                                        <th></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -119,6 +128,11 @@ const AdminMonitoringPage: React.FC = () => {
                                                 <td>{stats.excused}</td>
                                                 <td>{stats.missed}</td>
                                                 <td><RegularityBadge stats={stats} /></td>
+                                                <td>
+                                                    <button className="btn btn-sm btn-outline" onClick={() => setViewingStudentId(student.id)}>
+                                                        عرض
+                                                    </button>
+                                                </td>
                                             </tr>
                                         );
                                     })}
@@ -160,6 +174,25 @@ const AdminMonitoringPage: React.FC = () => {
                     </div>
                 )}
             </div>
+
+            {viewingStudent && (
+                <div className="admin-modal-overlay" onClick={() => setViewingStudentId(null)}>
+                    <div className="admin-modal admin-modal-lg" onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
+                            <h2>{viewingStudent.name}</h2>
+                            <button className="btn btn-icon" onClick={() => setViewingStudentId(null)}>
+                                <X size={20} />
+                            </button>
+                        </div>
+                        <StudentProgressCard
+                            student={viewingStudent}
+                            canManage
+                            currentUserName={authProfile?.name || 'الأدمن'}
+                            onUpdateStudent={(updates) => updateStudent(viewingStudent.id, updates)}
+                        />
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

@@ -252,7 +252,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 teacher_notes: null,
                 total_surahs: null,
                 teacher_id: null,
-                gender: data.gender
+                gender: data.gender,
+                awards: null
             };
 
             await setDoc(doc(db, 'users', user.uid), newProfile);
@@ -333,7 +334,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         teacher_notes: null,
                         total_surahs: null,
                         teacher_id: null,
-                        gender: null
+                        gender: null,
+                        awards: null
                     };
                     try {
                         await setDoc(doc(db, 'users', userCredential.user.uid), userProfile);
@@ -442,7 +444,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 teacher_notes: null,
                 total_surahs: null,
                 teacher_id: null,
-                gender: data.gender
+                gender: data.gender,
+                awards: null
             };
 
             await setDoc(doc(db, 'users', newUser.uid), newProfile);

@@ -61,13 +61,18 @@ export type Profile = {
     current_surah: string | null;
     current_ayah: number | null;
     memorized_ayahs: number | null;
-    teacher_notes: Array<{ type: 'warning' | 'success'; text: string; date: string }> | null;
+    // `author` is optional so existing notes written before this field existed
+    // still render fine (falls back to a generic "المعلم" label in the UI).
+    teacher_notes: Array<{ type: 'warning' | 'success'; text: string; date: string; author?: string }> | null;
     total_surahs: number | null;
     // Only meaningful for role === 'student': which teacher this student is assigned to.
     // Assigned by an admin; null means "unassigned".
     teacher_id: string | null;
     // Drives gendered Arabic labels (طالب/طالبة, معلم/معلمة) across the UI.
     gender: 'male' | 'female' | null;
+    // Milestone badges granted by a teacher/admin (e.g. completing a juz) — only
+    // meaningful for role === 'student'.
+    awards: Array<{ id: string; title: string; description: string; date: string; granted_by: string }> | null;
 };
 
 export type Session = {

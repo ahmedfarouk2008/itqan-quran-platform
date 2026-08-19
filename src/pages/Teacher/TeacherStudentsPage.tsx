@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useStudents, useSessions } from '../../hooks'; // Import useSessions
 import { useToast } from '../../contexts/ToastContext'; // Import useToast
+import { useAuth } from '../../contexts/AuthContext';
+import StudentProgressCard from '../Shared/StudentProgressCard';
 // UserLevel import removed
 import '../../styles/pages/teacher-students.css';
 
@@ -38,7 +40,6 @@ interface Student {
     joinedAt: string;
     currentSurah: string;
     currentAyah: number;
-    teacherNotes: Array<{ type: 'warning' | 'success'; text: string; date: string }>;
 }
 
 // ... (imports remain the same)
@@ -46,6 +47,7 @@ interface Student {
 const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate }) => {
     const { students: firebaseStudents, isLoading: studentsLoading, updateStudent, deleteStudent } = useStudents();
     const { sessions, isLoading: sessionsLoading } = useSessions(); // Fetch sessions
+    const { profile: authProfile } = useAuth();
     const { success, error: showError } = useToast();
     const isLoading = studentsLoading || sessionsLoading;
 
@@ -84,7 +86,6 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
                 joinedAt: p.created_at ? new Date(p.created_at).toLocaleDateString('ar-EG') : 'غير محدد',
                 currentSurah: p.current_surah || 'لم يبدأ',
                 currentAyah: p.current_ayah ?? 0, // Change default to 0
-                teacherNotes: p.teacher_notes || []
             };
         });
     }, [firebaseStudents, sessions]);
@@ -92,6 +93,10 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
     const selectedStudent = useMemo(() =>
         students.find(s => s.id === selectedStudentId) || null,
         [students, selectedStudentId]);
+
+    const selectedProfile = useMemo(() =>
+        firebaseStudents.find(p => p.id === selectedStudentId) || null,
+        [firebaseStudents, selectedStudentId]);
 
     const filteredStudents = students.filter((student) => {
         const matchesSearch = student.name.includes(searchQuery);
@@ -126,7 +131,6 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
         currentAyah: number | ''; // Allow empty string
         juz: number;
         status: 'active' | 'inactive';
-        newNote: string;
     } | null>(null);
 
     // Initialize edit form when student is selected
@@ -137,7 +141,6 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
                 currentAyah: selectedStudent.currentAyah,
                 juz: selectedStudent.juz,
                 status: selectedStudent.status,
-                newNote: ''
             });
         }
     }, [selectedStudent]);
@@ -158,14 +161,6 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
             console.error('Failed to update student:', error);
             showError('حدث خطأ أثناء حفظ التغييرات');
             return; // Do not close modal
-        }
-
-        // Notes handled separately
-        if (editForm.newNote.trim()) {
-            const newNoteObj = { type: 'warning' as const, text: editForm.newNote, date: new Date().toISOString() };
-            const updatedNotes = [...selectedStudent.teacherNotes, newNoteObj];
-            await updateStudent(selectedStudent.id, { teacher_notes: updatedNotes });
-            setEditForm(prev => prev ? ({ ...prev, newNote: '' }) : null);
         }
 
         success('تم حفظ التغييرات بنجاح');
@@ -393,35 +388,6 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
                                     </select>
                                 </div>
                                 {/* Level select removed */}
-                                <div className="form-group col-span-2">
-                                    <label>ملاحظات المعلمة (ستظهر للطالب)</label>
-                                    <div className="flex gap-2">
-                                        <textarea
-                                            className="form-input w-full p-2 border rounded"
-                                            rows={2}
-                                            placeholder="أضف ملاحظة جديدة..."
-                                            value={editForm.newNote}
-                                            onChange={(e) => setEditForm({ ...editForm, newNote: e.target.value })}
-                                        />
-                                    </div>
-
-                                    <div className="notes-list mt-2">
-                                        {selectedStudent.teacherNotes.map((note, idx) => (
-                                            <div key={idx} className="text-sm bg-gray-50 p-2 rounded mb-1 flex justify-between">
-                                                <span>{note.text}</span>
-                                                <button
-                                                    className="text-red-500 text-xs"
-                                                    onClick={() => {
-                                                        const updated = selectedStudent.teacherNotes.filter((_, i) => i !== idx);
-                                                        updateStudent(selectedStudent.id, { teacher_notes: updated });
-                                                    }}
-                                                >
-                                                    حذف
-                                                </button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
 
                                 <div className="mt-4 flex justify-end">
                                     <button style={{ color: '#333', fontSize: '20px' }}
@@ -454,6 +420,17 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
                                 </div>
                             </div>
                         </div>
+
+                        {selectedProfile && (
+                            <div className="detail-section">
+                                <StudentProgressCard
+                                    student={selectedProfile}
+                                    canManage
+                                    currentUserName={authProfile?.name || 'المعلم'}
+                                    onUpdateStudent={(updates) => updateStudent(selectedStudent.id, updates)}
+                                />
+                            </div>
+                        )}
 
                         <div className="modal-actions">
                             <button className="action-btn primary" onClick={() => onNavigate('teacher-sessions')}>

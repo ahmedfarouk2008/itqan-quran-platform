@@ -1,9 +1,6 @@
 import React from 'react';
-import {
-  Star,
-  AlertCircle
-} from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import StudentProgressCard from '../Shared/StudentProgressCard';
 import '../../styles/pages/learning.css';
 
 // ==============================================
@@ -14,17 +11,15 @@ interface LearningPageProps {
   onNavigate: (tab: string) => void;
 }
 
+const noop = async () => ({ error: null });
+
 const LearningPage: React.FC<LearningPageProps> = () => {
   const { profile } = useAuth();
 
   // Use profile data or defaults
   const data = {
     currentSurah: profile?.current_surah || 'لم يبدأ',
-    surahNumber: 0, // Could be mapped if needed, simplified for now
-    totalAyahs: 30, // Default or could be dynamic
-    currentStart: 1, // Simplified
     memorizedAyahs: profile?.memorized_ayahs || 0, // Now represents Juz
-    teacherNotes: profile?.teacher_notes || []
   };
 
   return (
@@ -56,32 +51,16 @@ const LearningPage: React.FC<LearningPageProps> = () => {
             </div>
           </div>
 
-          {/* Teacher Notes */}
-          <div className="notes-card card">
-            <div className="card-header">
-              <h3>ملاحظات المعلمة</h3>
-            </div>
-            <div className="card-body">
-              {data.teacherNotes.length > 0 ? (
-                <div className="notes-list">
-                  {data.teacherNotes.map((note, index) => (
-                    <div key={index} className={`note-item note-${note.type}`}>
-                      {note.type === 'warning' ? (
-                        <AlertCircle size={18} />
-                      ) : (
-                        <Star size={18} />
-                      )}
-                      <span>{note.text}</span>
-                      <span className="text-xs text-gray-400 block mt-1">{new Date(note.date).toLocaleDateString('ar-EG')}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-gray-500 text-sm p-4 text-center">لا توجد ملاحظات حالياً</p>
-              )}
-            </div>
-          </div>
         </div>
+
+        {profile && (
+          <StudentProgressCard
+            student={profile}
+            canManage={false}
+            currentUserName={profile.name}
+            onUpdateStudent={noop}
+          />
+        )}
       </div>
     </div>
   );

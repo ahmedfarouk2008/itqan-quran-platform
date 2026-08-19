@@ -126,6 +126,10 @@
     overflow-y: auto;
 }
 
+.admin-modal.admin-modal-lg {
+    max-width: 640px;
+}
+
 .admin-modal h2 {
     margin-bottom: var(--space-4);
 }

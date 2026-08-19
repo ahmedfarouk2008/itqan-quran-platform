@@ -27,6 +27,7 @@ export interface User {
   email?: string;
   phone?: string;
   role: UserRole;
+  gender?: 'male' | 'female' | null;
   avatar?: string;
   level?: UserLevel;
   goals?: LearningGoal[];

@@ -18,7 +18,9 @@ export interface SignupData {
     username: string;
     password: string;
     role: UserRole;
-    phone?: string;
+    phone: string;
+    gender: 'male' | 'female';
+    recoveryEmail?: string;
 }
 
 const SignupPage: React.FC<SignupPageProps> = ({
@@ -31,10 +33,12 @@ const SignupPage: React.FC<SignupPageProps> = ({
     const [name, setName] = useState('');
     const [username, setUsername] = useState('');
     const [phone, setPhone] = useState('');
+    const [gender, setGender] = useState<'male' | 'female' | ''>('');
+    const [recoveryEmail, setRecoveryEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const [errors, setErrors] = useState<{ name?: string; username?: string; password?: string; general?: string }>({});
+    const [errors, setErrors] = useState<{ name?: string; username?: string; phone?: string; gender?: string; recoveryEmail?: string; password?: string; general?: string }>({});
 
     const passwordRequirements = [
         { label: '٨ أحرف على الأقل', met: password.length >= 8 },
@@ -43,6 +47,7 @@ const SignupPage: React.FC<SignupPageProps> = ({
 
     const isPasswordValid = passwordRequirements.every(req => req.met);
     const usernameRegex = /^[a-zA-Z0-9_]{3,20}$/;
+    const phoneRegex = /^01[0-9]{9}$/;
 
     // We defer strict username validation to submit or blur to avoid annoying errors during typing
     // but we can still check valid chars as they type (already handled by replace)
@@ -51,7 +56,8 @@ const SignupPage: React.FC<SignupPageProps> = ({
         e.preventDefault();
         setErrors({});
 
-        const newErrors: { name?: string; username?: string; password?: string } = {};
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const newErrors: { name?: string; username?: string; phone?: string; gender?: string; recoveryEmail?: string; password?: string } = {};
 
         if (!name.trim()) {
             newErrors.name = 'الاسم مطلوب';
@@ -59,6 +65,18 @@ const SignupPage: React.FC<SignupPageProps> = ({
 
         if (!usernameRegex.test(username)) {
             newErrors.username = 'اسم المستخدم يجب أن يكون ٣-٢٠ حرف (إنجليزي وأرقام فقط)';
+        }
+
+        if (!phoneRegex.test(phone)) {
+            newErrors.phone = 'رقم الهاتف يجب أن يكون رقم مصري صحيح (01xxxxxxxxx)';
+        }
+
+        if (!gender) {
+            newErrors.gender = 'برجاء اختيار النوع';
+        }
+
+        if (recoveryEmail.trim() && !emailRegex.test(recoveryEmail.trim())) {
+            newErrors.recoveryEmail = 'صيغة البريد الإلكتروني غير صحيحة';
         }
 
         if (!isPasswordValid) {
@@ -76,7 +94,9 @@ const SignupPage: React.FC<SignupPageProps> = ({
             await onSignup({
                 name,
                 username,
-                phone: phone || undefined,
+                phone,
+                gender: gender as 'male' | 'female',
+                recoveryEmail: recoveryEmail.trim() || undefined,
                 password,
                 role: currentRole,
             });
@@ -163,18 +183,71 @@ const SignupPage: React.FC<SignupPageProps> = ({
                         </div>
                     </div>
 
-                    {/* Phone - Restored */}
                     <div className="form-group">
-                        <label className="form-label" htmlFor="phone">رقم الهاتف (اختياري)</label>
+                        <label className="form-label" htmlFor="phone">رقم الهاتف</label>
                         <input
                             id="phone"
                             type="tel"
-                            className="form-input"
+                            className={`form-input ${errors.phone ? 'input-error' : ''}`}
                             placeholder="01xxxxxxxxx"
                             value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
+                            onChange={(e) => {
+                                setPhone(e.target.value.replace(/[^0-9]/g, ''));
+                                if (errors.phone) setErrors({ ...errors, phone: undefined });
+                            }}
+                            required
                             dir="ltr"
                         />
+                        {errors.phone && <span className="error-message" style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '0.25rem', display: 'block' }}>{errors.phone}</span>}
+                    </div>
+
+                    <div className="form-group">
+                        <label className="form-label">النوع</label>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                            <button
+                                type="button"
+                                className={`form-input ${gender === 'male' ? 'input-selected' : ''}`}
+                                style={{
+                                    cursor: 'pointer',
+                                    borderColor: gender === 'male' ? '#10b981' : undefined,
+                                    fontWeight: gender === 'male' ? 700 : 400,
+                                }}
+                                onClick={() => { setGender('male'); if (errors.gender) setErrors({ ...errors, gender: undefined }); }}
+                            >
+                                ذكر
+                            </button>
+                            <button
+                                type="button"
+                                className={`form-input ${gender === 'female' ? 'input-selected' : ''}`}
+                                style={{
+                                    cursor: 'pointer',
+                                    borderColor: gender === 'female' ? '#10b981' : undefined,
+                                    fontWeight: gender === 'female' ? 700 : 400,
+                                }}
+                                onClick={() => { setGender('female'); if (errors.gender) setErrors({ ...errors, gender: undefined }); }}
+                            >
+                                أنثى
+                            </button>
+                        </div>
+                        {errors.gender && <span className="error-message" style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '0.25rem', display: 'block' }}>{errors.gender}</span>}
+                    </div>
+
+                    <div className="form-group">
+                        <label className="form-label" htmlFor="recoveryEmail">البريد الإلكتروني (اختياري - لاسترجاع كلمة المرور)</label>
+                        <input
+                            id="recoveryEmail"
+                            type="email"
+                            className={`form-input ${errors.recoveryEmail ? 'input-error' : ''}`}
+                            placeholder="example@email.com"
+                            value={recoveryEmail}
+                            onChange={(e) => {
+                                setRecoveryEmail(e.target.value);
+                                if (errors.recoveryEmail) setErrors({ ...errors, recoveryEmail: undefined });
+                            }}
+                            dir="ltr"
+                        />
+                        {errors.recoveryEmail && <span className="error-message" style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '0.25rem', display: 'block' }}>{errors.recoveryEmail}</span>}
+                        <span style={{ color: '#6b7280', fontSize: '0.8rem', marginTop: '0.25rem', display: 'block' }}>لو ماكتبتش إيميل، مش هتقدر تسترجع كلمة المرور لو نسيتها</span>
                     </div>
 
                     <div className="form-group">

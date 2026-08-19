@@ -1,0 +1,204 @@
+/* ==============================================
+   Quran Page Styles
+   ============================================== */
+
+.quran-page {
+    padding: var(--space-6);
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.quran-page .page-header {
+    margin-bottom: var(--space-6);
+}
+
+.quran-page .page-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-neutral-900);
+    margin-bottom: var(--space-2);
+}
+
+.quran-page .page-subtitle {
+    font-size: var(--font-size-base);
+    color: var(--color-neutral-500);
+    margin: 0;
+}
+
+.quran-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+    text-align: center;
+    padding: var(--space-8);
+}
+
+.quran-surah-list {
+    padding: var(--space-5);
+}
+
+.quran-search {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-neutral-200);
+    border-radius: var(--radius-md);
+    margin-bottom: var(--space-5);
+    color: var(--color-neutral-500);
+}
+
+.quran-search input {
+    border: none;
+    outline: none;
+    flex: 1;
+    font-size: var(--font-size-base);
+    background: transparent;
+    color: var(--color-neutral-900);
+}
+
+.quran-surah-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--space-3);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.quran-surah-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-neutral-50);
+    border: 1px solid var(--color-neutral-100);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    text-align: right;
+    transition: all 0.15s ease;
+}
+
+.quran-surah-item:hover {
+    background: var(--color-primary-50, #ecfdf5);
+    border-color: var(--color-primary-600);
+}
+
+.quran-surah-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--color-primary-600);
+    color: white;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-bold);
+}
+
+.quran-surah-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+}
+
+.quran-surah-name {
+    /* Surah names come from the API fully diacritized (e.g. "سُورَةُ الأَعْرَافِ") —
+       the page's default UI font (Tajawal) isn't built to shape/position that much
+       stacked tashkeel and visibly breaks letter-joining, so this needs the same
+       Quran-capable font as the ayah text itself. */
+    font-family: 'Scheherazade New', 'Amiri', 'Traditional Arabic', serif;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-neutral-900);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.quran-surah-meta {
+    font-size: var(--font-size-xs);
+    color: var(--color-neutral-500);
+}
+
+.quran-reader {
+    padding: var(--space-5);
+}
+
+.quran-reader-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding-bottom: var(--space-4);
+    margin-bottom: var(--space-5);
+    border-bottom: 1px solid var(--color-neutral-100);
+}
+
+.quran-reader-title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    flex: 1;
+    text-align: center;
+}
+
+.quran-reader-title h2 {
+    font-family: 'Scheherazade New', 'Amiri', 'Traditional Arabic', serif;
+    margin: 0;
+    font-size: var(--font-size-xl);
+    color: var(--color-neutral-900);
+}
+
+.quran-text {
+    /* Scheherazade New and Amiri are both loaded in index.html and are two of the
+       few freely-licensed webfonts with correct glyph/mark coverage for Uthmani
+       Quranic script (isolated-letter maddah, alef wasla, etc.) — the generic
+       system 'serif' fallback silently drops or mis-renders those combining
+       marks, which is what made the muqatta'at letters look garbled. */
+    font-family: 'Scheherazade New', 'Amiri', 'Traditional Arabic', serif;
+    font-size: 1.85rem;
+    line-height: 3.4rem;
+    text-align: justify;
+    color: var(--color-neutral-900);
+}
+
+.quran-bismillah {
+    text-align: center;
+    font-family: 'Scheherazade New', 'Amiri', 'Traditional Arabic', serif;
+    font-size: 1.9rem;
+    color: var(--color-neutral-900);
+    margin: 0 0 var(--space-5);
+}
+
+.quran-ayah {
+    display: inline;
+}
+
+.quran-ayah-number {
+    display: inline-block;
+    font-size: 1.1rem;
+    color: var(--color-primary-600);
+    margin: 0 var(--space-2);
+    font-family: 'Scheherazade New', 'Amiri', serif;
+}
+
+@media (max-width: 640px) {
+    .quran-page {
+        padding: var(--space-4);
+    }
+
+    .quran-text {
+        font-size: 1.4rem;
+        line-height: 2.6rem;
+    }
+}

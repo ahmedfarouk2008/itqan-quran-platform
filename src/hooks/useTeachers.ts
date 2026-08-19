@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db, Profile, TeacherSlot } from '../lib/firebase';
-import { collection, query, where, orderBy, limit, getDocs, writeBatch, doc } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, getDocs, writeBatch, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 
 const TEACHERS_QUERY_LIMIT = 200;
 
@@ -14,6 +14,8 @@ interface UseTeachersReturn {
     error: Error | null;
     getTeacherSlots: (teacherId: string) => Promise<TeacherSlot[]>;
     saveTeacherSlots: (teacherId: string, slots: { day: string; time: string }[]) => Promise<{ error: Error | null }>;
+    updateTeacher: (teacherId: string, updates: Partial<Profile>) => Promise<{ error: Error | null }>;
+    deleteTeacher: (teacherId: string) => Promise<{ error: Error | null }>;
     refresh: () => Promise<void>;
 }
 
@@ -120,6 +122,34 @@ export const useTeachers = (): UseTeachersReturn => {
         }
     };
 
+    const updateTeacher = async (teacherId: string, updates: Partial<Profile>): Promise<{ error: Error | null }> => {
+        const previousTeachers = [...teachers];
+        setTeachers((prev) => prev.map((t) => (t.id === teacherId ? { ...t, ...updates } : t)));
+
+        try {
+            await updateDoc(doc(db, 'users', teacherId), updates);
+            return { error: null };
+        } catch (err) {
+            console.error('Error updating teacher:', err);
+            setTeachers(previousTeachers);
+            return { error: err as Error };
+        }
+    };
+
+    const deleteTeacher = async (teacherId: string): Promise<{ error: Error | null }> => {
+        const previousTeachers = [...teachers];
+        setTeachers((prev) => prev.filter((t) => t.id !== teacherId));
+
+        try {
+            await deleteDoc(doc(db, 'users', teacherId));
+            return { error: null };
+        } catch (err) {
+            console.error('Error deleting teacher:', err);
+            setTeachers(previousTeachers);
+            return { error: err as Error };
+        }
+    };
+
     // Helper to calculate end time (assuming 1 hour slots for availability grid)
     const calculateEndTime = (startTime: string): string => {
         const [hours, minutes] = startTime.split(':').map(Number);
@@ -134,6 +164,8 @@ export const useTeachers = (): UseTeachersReturn => {
         error,
         getTeacherSlots,
         saveTeacherSlots,
+        updateTeacher,
+        deleteTeacher,
         refresh: fetchTeachers,
     };
 };

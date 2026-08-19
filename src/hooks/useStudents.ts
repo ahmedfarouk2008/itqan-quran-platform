@@ -25,7 +25,10 @@ export const useStudents = (): UseStudentsReturn => {
     const [error, setError] = useState<Error | null>(null);
 
     const fetchStudents = useCallback(async () => {
-        if (!user || profile?.role !== 'teacher') {
+        const isTeacher = profile?.role === 'teacher';
+        const isAdmin = profile?.role === 'admin';
+
+        if (!user || (!isTeacher && !isAdmin)) {
             setStudents([]);
             setIsLoading(false);
             return;
@@ -35,12 +38,19 @@ export const useStudents = (): UseStudentsReturn => {
             setIsLoading(true);
             setError(null);
 
-            // Fetch all students
-            const studentsQuery = query(
-                collection(db, 'users'),
-                where('role', '==', 'student'),
-                limit(STUDENTS_QUERY_LIMIT)
-            );
+            // Admins see every student; teachers only see students assigned to them.
+            const studentsQuery = isAdmin
+                ? query(
+                    collection(db, 'users'),
+                    where('role', '==', 'student'),
+                    limit(STUDENTS_QUERY_LIMIT)
+                )
+                : query(
+                    collection(db, 'users'),
+                    where('role', '==', 'student'),
+                    where('teacher_id', '==', user.uid),
+                    limit(STUDENTS_QUERY_LIMIT)
+                );
 
             const studentsSnapshot = await getDocs(studentsQuery);
             const studentsData: Profile[] = [];

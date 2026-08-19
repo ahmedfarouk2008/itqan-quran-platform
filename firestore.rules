@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Public phone -> internal-email lookup used only during login, before the
+    // user is authenticated. `get` (fetch by exact document ID) is allowed so
+    // the app can resolve a phone number to an email, but `list` stays denied
+    // so nobody can dump the whole phone_lookup collection. Writes (creating
+    // or updating a mapping) still require an authenticated session, since
+    // they only ever happen as part of signup/profile-update flows.
+    match /phone_lookup/{phone} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if request.auth != null;
+    }
+
+    // Same pattern as phone_lookup: resolves a username to the account's actual
+    // registered email (synthetic or a real recovery email) before sign-in, and
+    // is what "forgot password" uses to find where a reset link should go.
+    match /username_lookup/{username} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if request.auth != null;
+    }
+
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

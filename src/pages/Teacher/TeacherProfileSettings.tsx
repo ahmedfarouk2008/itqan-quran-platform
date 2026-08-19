@@ -12,20 +12,20 @@ import { updatePassword as firebaseUpdatePassword, EmailAuthProvider, reauthenti
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { getAvatarFallbackUrl } from '../Shared/avatarFallback';
+import RecoveryEmailCard from '../Shared/RecoveryEmailCard';
 import '../../styles/pages/profile-settings.css';
-
-// Reuse the same CSS as StudentProfileSettings since the layout is identical
 
 const TeacherProfileSettings: React.FC = () => {
     const { user, profile, updateProfile } = useAuth();
     const { success, error: showError } = useToast();
-    const [isLoading, setIsLoading] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
     const [formData, setFormData] = useState({
         name: profile?.name || '',
         email: profile?.email || '',
         phone: profile?.phone || '',
-        bio: profile?.bio || '', // Teachers might have bio
+        bio: profile?.bio || '',
     });
 
     const [passwordData, setPasswordData] = useState({
@@ -36,7 +36,7 @@ const TeacherProfileSettings: React.FC = () => {
 
     const handleUpdateProfile = async (e: React.FormEvent) => {
         e.preventDefault();
-        setIsLoading(true);
+        setIsSaving(true);
 
         const { error } = await updateProfile({
             name: formData.name,
@@ -49,7 +49,7 @@ const TeacherProfileSettings: React.FC = () => {
         } else {
             success('تم تحديث الملف الشخصي بنجاح');
         }
-        setIsLoading(false);
+        setIsSaving(false);
     };
 
     const handleUpdatePassword = async (e: React.FormEvent) => {
@@ -72,7 +72,7 @@ const TeacherProfileSettings: React.FC = () => {
 
         if (!user || !user.email) return;
 
-        setIsLoading(true);
+        setIsUpdatingPassword(true);
         try {
             // Re-authenticate the user before changing password
             const credential = EmailAuthProvider.credential(user.email, passwordData.currentPassword);
@@ -92,30 +92,29 @@ const TeacherProfileSettings: React.FC = () => {
                 showError('حدث خطأ أثناء تحديث كلمة المرور');
             }
         }
-        setIsLoading(false);
+        setIsUpdatingPassword(false);
     };
 
     return (
         <div className="profile-settings-page animate-fadeIn">
             <header className="page-header">
-                <h1>الإعدادات</h1>
-                <p>إدارة ملفك الشخصي وإعدادات الحساب</p>
+                <h1 className="page-title">الإعدادات</h1>
+                <p className="page-subtitle">إدارة ملفك الشخصي وإعدادات الحساب</p>
             </header>
 
             <div className="settings-grid">
                 {/* Profile Information */}
-                <section className="settings-card">
+                <div className="settings-card card">
                     <div className="card-header">
-                        <User size={20} />
-                        <h2>المعلومات الشخصية</h2>
+                        <h3>المعلومات الشخصية</h3>
                     </div>
-
-                    <form onSubmit={handleUpdateProfile}>
-                        <div className="avatar-section">
-                            <div className="avatar-preview">
+                    <div className="card-body">
+                        <div className="profile-avatar-section">
+                            <div className="avatar-wrapper">
                                 <img
                                     src={profile?.avatar_url || getAvatarFallbackUrl(profile?.name || '')}
                                     alt="Profile"
+                                    className="profile-avatar"
                                     loading="lazy"
                                 />
                                 <button type="button" className="change-avatar-btn">
@@ -124,117 +123,128 @@ const TeacherProfileSettings: React.FC = () => {
                             </div>
                         </div>
 
-                        <div className="form-group">
-                            <label>الاسم الكامل</label>
-                            <div className="input-wrapper">
-                                <User size={18} />
-                                <input
-                                    type="text"
-                                    value={formData.name}
-                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                    required
-                                />
+                        <form onSubmit={handleUpdateProfile} className="settings-form">
+                            <div className="form-group">
+                                <label>الاسم الكامل</label>
+                                <div className="input-icon-wrapper">
+                                    <User size={18} className="input-icon" />
+                                    <input
+                                        type="text"
+                                        className="form-input"
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                        required
+                                    />
+                                </div>
                             </div>
-                        </div>
 
-                        <div className="form-group">
-                            <label>البريد الإلكتروني</label>
-                            <div className="input-wrapper">
-                                <Mail size={18} />
-                                <input
-                                    type="email"
-                                    value={formData.email}
-                                    disabled
-                                    className="disabled"
-                                />
+                            <div className="form-group">
+                                <label>البريد الإلكتروني</label>
+                                <div className="input-icon-wrapper">
+                                    <Mail size={18} className="input-icon" />
+                                    <input
+                                        type="email"
+                                        className="form-input"
+                                        value={formData.email}
+                                        disabled
+                                    />
+                                </div>
+                                <span className="form-hint">لا يمكن تغيير البريد الإلكتروني</span>
                             </div>
-                        </div>
 
-                        <div className="form-group">
-                            <label>رقم الهاتف</label>
-                            <div className="input-wrapper">
-                                <Phone size={18} />
-                                <input
-                                    type="tel"
-                                    value={formData.phone}
-                                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                                />
+                            <div className="form-group">
+                                <label>رقم الهاتف</label>
+                                <div className="input-icon-wrapper">
+                                    <Phone size={18} className="input-icon" />
+                                    <input
+                                        type="tel"
+                                        className="form-input"
+                                        value={formData.phone}
+                                        onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/[^0-9]/g, '') })}
+                                    />
+                                </div>
                             </div>
-                        </div>
 
-                        <div className="form-group">
-                            <label>نبذة تعريفية</label>
-                            <div className="input-wrapper">
-                                <BookOpen size={18} />
-                                <textarea
-                                    value={formData.bio}
-                                    onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                                    placeholder="اكتبي نبذة قصيرة عن مؤهلاتك وخبرتك..."
-                                    rows={3}
-                                />
+                            <div className="form-group">
+                                <label>نبذة تعريفية</label>
+                                <div className="input-icon-wrapper">
+                                    <BookOpen size={18} className="input-icon" />
+                                    <textarea
+                                        className="form-input"
+                                        value={formData.bio}
+                                        onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+                                        placeholder="اكتب نبذة قصيرة عن مؤهلاتك وخبرتك..."
+                                        rows={3}
+                                    />
+                                </div>
                             </div>
-                        </div>
 
-                        <button type="submit" className="save-btn" disabled={isLoading}>
-                            <Save size={18} />
-                            {isLoading ? 'جاري الحفظ...' : 'حفظ التغييرات'}
-                        </button>
-                    </form>
-                </section>
+                            <button type="submit" className="btn btn-primary w-full" disabled={isSaving}>
+                                <Save size={18} />
+                                <span>{isSaving ? 'جاري الحفظ...' : 'حفظ التغييرات'}</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
 
                 {/* Security Settings */}
-                <section className="settings-card">
+                <div className="settings-card card">
                     <div className="card-header">
-                        <Lock size={20} />
-                        <h2>الأمان وكلمة المرور</h2>
+                        <h3>الأمان وكلمة المرور</h3>
                     </div>
-
-                    <form onSubmit={handleUpdatePassword}>
-                        <div className="form-group">
-                            <label>كلمة المرور الحالية</label>
-                            <div className="input-wrapper">
-                                <Lock size={18} />
-                                <input
-                                    type="password"
-                                    value={passwordData.currentPassword}
-                                    onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
-                                />
+                    <div className="card-body">
+                        <form onSubmit={handleUpdatePassword} className="settings-form">
+                            <div className="form-group">
+                                <label>كلمة المرور الحالية</label>
+                                <div className="input-icon-wrapper">
+                                    <Lock size={18} className="input-icon" />
+                                    <input
+                                        type="password"
+                                        className="form-input"
+                                        value={passwordData.currentPassword}
+                                        onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                                    />
+                                </div>
                             </div>
-                        </div>
 
-                        <div className="form-group">
-                            <label>كلمة المرور الجديدة</label>
-                            <div className="input-wrapper">
-                                <Lock size={18} />
-                                <input
-                                    type="password"
-                                    value={passwordData.newPassword}
-                                    onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
-                                />
+                            <div className="form-group">
+                                <label>كلمة المرور الجديدة</label>
+                                <div className="input-icon-wrapper">
+                                    <Lock size={18} className="input-icon" />
+                                    <input
+                                        type="password"
+                                        className="form-input"
+                                        value={passwordData.newPassword}
+                                        onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+                                    />
+                                </div>
                             </div>
-                        </div>
 
-                        <div className="form-group">
-                            <label>تأكيد كلمة المرور</label>
-                            <div className="input-wrapper">
-                                <Lock size={18} />
-                                <input
-                                    type="password"
-                                    value={passwordData.confirmPassword}
-                                    onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
-                                />
+                            <div className="form-group">
+                                <label>تأكيد كلمة المرور</label>
+                                <div className="input-icon-wrapper">
+                                    <Lock size={18} className="input-icon" />
+                                    <input
+                                        type="password"
+                                        className="form-input"
+                                        value={passwordData.confirmPassword}
+                                        onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+                                    />
+                                </div>
                             </div>
-                        </div>
 
-                        <button type="submit" className="save-btn" disabled={isLoading}>
-                            <Save size={18} />
-                            {isLoading ? 'جاري التحديث...' : 'تحديث كلمة المرور'}
-                        </button>
-                    </form>
-                </section>
+                            <button type="submit" className="btn btn-secondary w-full" disabled={isUpdatingPassword}>
+                                <Save size={18} />
+                                <span>{isUpdatingPassword ? 'جاري التحديث...' : 'تحديث كلمة المرور'}</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <RecoveryEmailCard />
             </div>
         </div>
     );
 };
 
-export default TeacherProfileSettings;
+export default React.memo(TeacherProfileSettings);

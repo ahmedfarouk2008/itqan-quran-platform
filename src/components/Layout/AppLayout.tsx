@@ -8,12 +8,16 @@ import {
     LogOut,
     Menu,
     Settings,
+    Users,
+    Activity,
+    BookMarked,
     X
 } from 'lucide-react';
 import { UserRole, User as UserType } from '../../types';
 import NotificationDropdown from '../Notifications/NotificationDropdown';
 import InstallPrompt from '../PWA/InstallPrompt';
 import { getAvatarFallbackUrl } from '../../pages/Shared/avatarFallback';
+import { getRoleLabel } from '../../pages/Shared/roleLabel';
 import '../../styles/layout.css';
 
 // ==============================================
@@ -46,29 +50,39 @@ const AppLayout: React.FC<AppLayoutProps> = ({
     }
 
     const getNavItems = (): NavItem[] => {
+        if (user.role === UserRole.ADMIN) {
+            return [
+                { id: 'dashboard', label: 'لوحة التحكم', icon: LayoutDashboard },
+                { id: 'admin-teachers', label: 'المعلمون', icon: GraduationCap },
+                { id: 'admin-students', label: 'الطلاب', icon: Users },
+                { id: 'admin-monitoring', label: 'المتابعة', icon: Activity },
+                { id: 'quran', label: 'المصحف', icon: BookMarked },
+                { id: 'settings', label: 'الإعدادات', icon: Settings },
+            ];
+        }
         if (user.role === UserRole.TEACHER) {
             return [
                 { id: 'dashboard', label: 'لوحة التحكم', icon: LayoutDashboard },
                 { id: 'sessions', label: 'الجلسات', icon: Calendar },
                 { id: 'students', label: 'الطلاب', icon: GraduationCap },
                 { id: 'homework', label: 'الواجبات', icon: ClipboardCheck },
-            ];
-        } else {
-            return [
-                { id: 'dashboard', label: 'الرئيسية', icon: LayoutDashboard },
-                { id: 'sessions', label: 'الجلسات', icon: Calendar },
-                { id: 'learning', label: 'التعلّم', icon: BookOpen },
-                { id: 'homework', label: 'الواجب', icon: ClipboardCheck },
+                { id: 'quran', label: 'المصحف', icon: BookMarked },
                 { id: 'settings', label: 'الإعدادات', icon: Settings },
             ];
         }
+        return [
+            { id: 'dashboard', label: 'الرئيسية', icon: LayoutDashboard },
+            { id: 'sessions', label: 'الجلسات', icon: Calendar },
+            { id: 'learning', label: 'التعلّم', icon: BookOpen },
+            { id: 'homework', label: 'الواجب', icon: ClipboardCheck },
+            { id: 'quran', label: 'المصحف', icon: BookMarked },
+            { id: 'settings', label: 'الإعدادات', icon: Settings },
+        ];
     };
 
-    // Mobile bottom nav (limited to 5 items)
-    const getMobileNavItems = () => {
-        const items = getNavItems();
-        return items.slice(0, 5);
-    };
+    // Mobile bottom nav — shows every item; scrolls horizontally if it doesn't fit
+    // (see .bottom-nav's overflow-x in layout.css) rather than silently hiding tabs.
+    const getMobileNavItems = () => getNavItems();
 
     const navItems = getNavItems();
     const mobileNavItems = getMobileNavItems();
@@ -146,7 +160,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                         <div className="sidebar-user-info">
                             <span className="sidebar-user-name">{user.name}</span>
                             <span className="sidebar-user-role">
-                                {user.role === UserRole.TEACHER ? 'معلمة' : 'طالب'}
+                                {getRoleLabel(user.role, user.gender)}
                             </span>
                         </div>
                     </div>

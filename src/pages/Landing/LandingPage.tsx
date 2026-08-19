@@ -34,12 +34,12 @@ const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted }) => {
                         <h1 className="hero-title">
                             أتقن القرآن الكريم
                             <br />
-                            <span className="hero-title-accent">مع معلمة واحدة بخطة واضحة</span>
+                            <span className="hero-title-accent">مع نخبة من المعلمين بخطة واضحة</span>
                         </h1>
 
                         {/* Subtitle */}
                         <p className="hero-subtitle">
-                            منصة متكاملة لتعليم القرآن الكريم، تربط بين الطلاب والمعلمات
+                            منصة متكاملة لتعليم القرآن الكريم، تربط الطلاب بمعلمين ومعلمات مؤهلين
                             لتسهيل الحفظ والتجويد والتفسير بأسلوب ميسّر وفعّال.
                         </p>
 
@@ -94,7 +94,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted }) => {
                         <details className="faq-item">
                             <summary className="faq-question">كيف تتم الجلسات التعليمية؟</summary>
                             <p className="faq-answer">
-                                تتم الجلسات عبر مكالمات فيديو مباشرة بينك وبين معلمتك. يمكنك حجز المواعيد
+                                تتم الجلسات عبر مكالمات فيديو مباشرة بينك وبين معلمك. يمكنك حجز المواعيد
                                 المناسبة لك من خلال المنصة.
                             </p>
                         </details>
@@ -117,7 +117,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted }) => {
                         <details className="faq-item">
                             <summary className="faq-question">هل يمكنني تغيير موعد الجلسة؟</summary>
                             <p className="faq-answer">
-                                نعم، يمكنك طلب تغيير الموعد قبل الجلسة بوقت كافٍ من خلال التواصل مع معلمتك.
+                                نعم، يمكنك طلب تغيير الموعد قبل الجلسة بوقت كافٍ من خلال التواصل مع معلمك.
                             </p>
                         </details>
                     </div>

@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
-import { User, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut as firebaseSignOut, updateProfile as updateAuthProfile } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { auth, db, Profile, Session as AppSession } from '../lib/firebase';
+import { User, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut as firebaseSignOut, updateProfile as updateAuthProfile, sendPasswordResetEmail, verifyBeforeUpdateEmail, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { auth, db, Profile, Session as AppSession, getSecondaryAuth, resetSecondaryAuth } from '../lib/firebase';
 
 // ==============================================
 // Auth Context - إدارة حالة المستخدم مع Firebase
-// Using Username instead of Email
+// Using Username or Phone instead of Email
 // ==============================================
 
 interface AuthContextType {
@@ -15,10 +15,13 @@ interface AuthContextType {
     isLoading: boolean;
     isAuthenticated: boolean;
     signUp: (data: SignUpData) => Promise<{ error: Error | null }>;
-    signIn: (username: string, password: string) => Promise<{ error: Error | null }>;
+    signIn: (identifier: string, password: string) => Promise<{ error: Error | null }>;
     signOut: () => Promise<void>;
     updateProfile: (updates: Partial<Profile>) => Promise<{ error: Error | null }>;
     completeOnboarding: (goals: string[], level: string) => Promise<{ error: Error | null }>;
+    createTeacherAccount: (data: CreateTeacherData) => Promise<{ error: Error | null }>;
+    sendPasswordReset: (identifier: string) => Promise<{ error: Error | null }>;
+    changeRecoveryEmail: (newEmail: string, currentPassword: string) => Promise<{ error: Error | null }>;
 }
 
 interface SignUpData {
@@ -26,13 +29,77 @@ interface SignUpData {
     username: string;
     password: string;
     role: 'student' | 'teacher';
-    phone?: string;
+    phone: string;
+    gender: 'male' | 'female';
+    // Optional real, reachable email — only way password-reset links can ever be
+    // delivered, since the account's default email is a synthetic, undeliverable
+    // "username@itqan.local" address.
+    recoveryEmail?: string;
+}
+
+interface CreateTeacherData {
+    name: string;
+    username: string;
+    phone: string;
+    password: string;
+    gender: 'male' | 'female';
+    recoveryEmail?: string;
 }
 
 // Helper: Convert username to internal email format
 const usernameToEmail = (username: string): string => {
     return `${username.toLowerCase()}@itqan.local`;
 };
+
+// A phone number is digits-only (optionally with a leading +), 8-15 chars.
+// Usernames are validated elsewhere to require at least one letter/underscore in
+// practice, so this heuristic is enough to tell the two apart at login time.
+const isPhoneLike = (identifier: string): boolean => /^\+?[0-9]{8,15}$/.test(identifier.trim());
+
+// Look up the internal auth email for an account by its phone number, via the
+// small public "phone_lookup/{phone} -> { email }" collection. This exists
+// specifically so a phone number can be resolved to an email *before* the user
+// is signed in, without exposing full user profiles (name/role/etc.) to an
+// unauthenticated caller the way a direct query against `users` would.
+const emailForPhone = async (phone: string): Promise<string | null> => {
+    const snap = await getDoc(doc(db, 'phone_lookup', phone.trim()));
+    if (!snap.exists()) return null;
+    return (snap.data() as { email: string }).email;
+};
+
+// Keep the phone_lookup mapping in sync with a profile's phone field.
+const setPhoneLookup = async (phone: string, email: string): Promise<void> => {
+    await setDoc(doc(db, 'phone_lookup', phone.trim()), { email });
+};
+
+const deletePhoneLookup = async (phone: string): Promise<void> => {
+    try {
+        await deleteDoc(doc(db, 'phone_lookup', phone.trim()));
+    } catch (err) {
+        console.error('Error removing stale phone_lookup entry:', err);
+    }
+};
+
+// Same idea as phone_lookup, but for usernames: resolves a username to whichever
+// email the account is *actually* registered under in Firebase Auth — which is
+// the synthetic "username@itqan.local" unless the account was created with a
+// real recovery email. Accounts created before this lookup collection existed
+// won't have an entry, so callers fall back to the deterministic synthetic email.
+const emailForUsername = async (username: string): Promise<string> => {
+    const snap = await getDoc(doc(db, 'username_lookup', username.trim().toLowerCase()));
+    if (snap.exists()) {
+        return (snap.data() as { email: string }).email;
+    }
+    return usernameToEmail(username);
+};
+
+const setUsernameLookup = async (username: string, email: string): Promise<void> => {
+    await setDoc(doc(db, 'username_lookup', username.trim().toLowerCase()), { email });
+};
+
+// An account's real Firebase Auth email is only "usable" for password-reset
+// links if it isn't our synthetic placeholder domain.
+const hasRealEmail = (email: string): boolean => !email.toLowerCase().endsWith('@itqan.local');
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -79,12 +146,49 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             setUser(firebaseUser);
 
             if (firebaseUser) {
-                const userProfile = await fetchProfile(firebaseUser.uid);
+                // Pick up an email change confirmed via verifyBeforeUpdateEmail's
+                // link (clicked in a different tab, possibly a while ago) — Firebase
+                // only reflects that on the User object after an explicit reload.
+                try {
+                    await firebaseUser.reload();
+                } catch (reloadErr) {
+                    console.error('Error reloading user:', reloadErr);
+                }
+
+                let userProfile = await fetchProfile(firebaseUser.uid);
+
+                // Catch a teacher deactivated mid-session (e.g. on another device) —
+                // every reload/app-load passes through here, so this is the backstop
+                // for the same enforcement done at sign-in time.
+                if (userProfile && userProfile.role === 'teacher' && userProfile.status === 'inactive') {
+                    await firebaseSignOut(auth);
+                    if (mounted) {
+                        setProfile(null);
+                        setUser(null);
+                        setIsLoading(false);
+                        clearTimeout(loadingTimeout);
+                    }
+                    return;
+                }
+
+                if (userProfile && firebaseUser.email && firebaseUser.email !== userProfile.email) {
+                    const newEmail = firebaseUser.email;
+                    try {
+                        await updateDoc(doc(db, 'users', firebaseUser.uid), { email: newEmail });
+                        if (userProfile.username) {
+                            await setUsernameLookup(userProfile.username, newEmail);
+                        }
+                        userProfile = { ...userProfile, email: newEmail };
+                    } catch (syncErr) {
+                        console.error('Error syncing confirmed recovery email:', syncErr);
+                    }
+                }
+
                 if (mounted) {
                     setProfile(userProfile);
                 }
                 // Reset session if needed, or fetch active session logic here if applicable
-                // setSession(null); 
+                // setSession(null);
             } else {
                 if (mounted) {
                     setProfile(null);
@@ -110,8 +214,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         try {
             setIsLoading(true);
 
-            // Convert username to internal email
-            const internalEmail = usernameToEmail(data.username);
+            // Use the real recovery email (if provided) as the account's actual
+            // Firebase Auth email so password-reset links can be delivered later;
+            // otherwise fall back to the synthetic username@itqan.local address.
+            const internalEmail = data.recoveryEmail?.trim().toLowerCase() || usernameToEmail(data.username);
             console.log('Attempting signup with:', { email: internalEmail, name: data.name, username: data.username });
 
             const userCredential = await createUserWithEmailAndPassword(auth, internalEmail, data.password);
@@ -128,8 +234,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString(),
                 name: data.name,
+                username: data.username.toLowerCase(),
                 email: internalEmail,
-                phone: data.phone || null,
+                phone: data.phone,
                 role: data.role as 'student' | 'teacher' | 'admin',
                 avatar_url: null,
                 level: null,
@@ -143,10 +250,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 current_ayah: null,
                 memorized_ayahs: null,
                 teacher_notes: null,
-                total_surahs: null
+                total_surahs: null,
+                teacher_id: null,
+                gender: data.gender
             };
 
             await setDoc(doc(db, 'users', user.uid), newProfile);
+            await setPhoneLookup(data.phone, internalEmail);
+            await setUsernameLookup(data.username, internalEmail);
 
             console.log('Auth signup successful:', user);
             const userProfile = await fetchProfile(user.uid);
@@ -165,16 +276,37 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
     };
 
-    const signIn = async (username: string, password: string): Promise<{ error: Error | null }> => {
+    const signIn = async (identifier: string, password: string): Promise<{ error: Error | null }> => {
         try {
             setIsLoading(true);
 
-            // Convert username to internal email
-            const internalEmail = usernameToEmail(username);
+            // The identifier can be a username, a phone number, or (typed by habit/mistake)
+            // an already-complete email — handle all three instead of blindly appending
+            // "@itqan.local" onto something that may already have a domain on it.
+            let internalEmail: string;
+            if (identifier.includes('@')) {
+                internalEmail = identifier.trim().toLowerCase();
+            } else if (isPhoneLike(identifier)) {
+                const foundEmail = await emailForPhone(identifier);
+                if (!foundEmail) {
+                    return { error: new Error('لا يوجد حساب مرتبط برقم الهاتف ده') };
+                }
+                internalEmail = foundEmail;
+            } else {
+                internalEmail = await emailForUsername(identifier);
+            }
 
             const userCredential = await signInWithEmailAndPassword(auth, internalEmail, password);
             if (userCredential.user) {
                 let userProfile = await fetchProfile(userCredential.user.uid);
+
+                // An admin-disabled teacher account must not be able to use the app at
+                // all, not just show as "غير نشط" in the admin list — enforce it here,
+                // the one place every login path passes through.
+                if (userProfile && userProfile.role === 'teacher' && userProfile.status === 'inactive') {
+                    await firebaseSignOut(auth);
+                    return { error: new Error('تم تعطيل هذا الحساب من قبل الأدمن. تواصل مع الإدارة.') };
+                }
 
                 if (!userProfile) {
                     console.log('No profile document found. Creating a default user profile to recover...');
@@ -182,9 +314,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         id: userCredential.user.uid,
                         created_at: new Date().toISOString(),
                         updated_at: new Date().toISOString(),
-                        name: userCredential.user.displayName || username,
+                        name: userCredential.user.displayName || identifier,
+                        username: isPhoneLike(identifier) ? null : identifier.trim().toLowerCase(),
                         email: internalEmail,
-                        phone: null,
+                        phone: isPhoneLike(identifier) ? identifier.trim() : null,
                         role: 'student', // default
                         avatar_url: null,
                         level: null,
@@ -198,7 +331,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         current_ayah: null,
                         memorized_ayahs: null,
                         teacher_notes: null,
-                        total_surahs: null
+                        total_surahs: null,
+                        teacher_id: null,
+                        gender: null
                     };
                     try {
                         await setDoc(doc(db, 'users', userCredential.user.uid), userProfile);
@@ -214,8 +349,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return { error: null };
         } catch (error: any) {
             // Already handled error messages or pass through
-            if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
-                return { error: new Error('اسم المستخدم أو كلمة المرور غير صحيحة') };
+            if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found' || error.code === 'auth/invalid-email') {
+                return { error: new Error('اسم المستخدم أو رقم الهاتف أو كلمة المرور غير صحيحة') };
             }
             return { error: error instanceof Error ? error : new Error(String(error)) };
         } finally {
@@ -248,6 +383,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             const docRef = doc(db, 'users', user.uid);
             await updateDoc(docRef, updates);
 
+            // Keep the phone_lookup mapping in sync if the phone number changed.
+            if (updates.phone && updates.phone !== profile?.phone && user.email) {
+                await setPhoneLookup(updates.phone, user.email);
+                if (profile?.phone) {
+                    await deletePhoneLookup(profile.phone);
+                }
+            }
+
             // Refresh profile
             const updatedProfile = await fetchProfile(user.uid);
             setProfile(updatedProfile);
@@ -258,9 +401,137 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
     };
 
+    // Admin-only: create a teacher account without disturbing the admin's own session.
+    // Uses a secondary Firebase Auth instance so createUserWithEmailAndPassword doesn't
+    // switch the *current* (primary) session over to the newly created teacher.
+    const createTeacherAccount = async (data: CreateTeacherData): Promise<{ error: Error | null }> => {
+        if (profile?.role !== 'admin') {
+            return { error: new Error('غير مصرح لك بإضافة معلمين') };
+        }
+
+        const secondaryAuth = getSecondaryAuth();
+
+        try {
+            const internalEmail = data.recoveryEmail?.trim().toLowerCase() || usernameToEmail(data.username);
+
+            const userCredential = await createUserWithEmailAndPassword(secondaryAuth, internalEmail, data.password);
+            const newUser = userCredential.user;
+
+            await updateAuthProfile(newUser, { displayName: data.name });
+
+            const newProfile: Profile = {
+                id: newUser.uid,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                name: data.name,
+                username: data.username.toLowerCase(),
+                email: internalEmail,
+                phone: data.phone,
+                role: 'teacher',
+                avatar_url: null,
+                level: null,
+                goals: null,
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                bio: null,
+                specialty: null,
+                rating: null,
+                status: 'active',
+                current_surah: null,
+                current_ayah: null,
+                memorized_ayahs: null,
+                teacher_notes: null,
+                total_surahs: null,
+                teacher_id: null,
+                gender: data.gender
+            };
+
+            await setDoc(doc(db, 'users', newUser.uid), newProfile);
+            await setPhoneLookup(data.phone, internalEmail);
+            await setUsernameLookup(data.username, internalEmail);
+
+            return { error: null };
+        } catch (error: any) {
+            if (error.code === 'auth/email-already-in-use') {
+                return { error: new Error('اسم المستخدم مستخدم بالفعل') };
+            }
+            return { error: error as Error };
+        } finally {
+            // Always drop the secondary session so it never lingers.
+            await resetSecondaryAuth();
+        }
+    };
+
     // Complete onboarding (set goals and level)
     const completeOnboarding = async (goals: string[], level: string): Promise<{ error: Error | null }> => {
         return updateProfile({ goals, level: level as Profile['level'] });
+    };
+
+    // Forgot password: resolve the identifier (username or phone) to the account's
+    // actual registered email, then send a reset link — but only if that email is
+    // a real, reachable address. Accounts without a recovery email have no
+    // self-service path since their registered email is the synthetic,
+    // undeliverable "username@itqan.local" placeholder.
+    const sendPasswordReset = async (identifier: string): Promise<{ error: Error | null }> => {
+        try {
+            let resolvedEmail: string | null;
+
+            if (identifier.includes('@')) {
+                resolvedEmail = identifier.trim().toLowerCase();
+            } else if (isPhoneLike(identifier)) {
+                resolvedEmail = await emailForPhone(identifier);
+            } else {
+                resolvedEmail = await emailForUsername(identifier);
+            }
+
+            if (!resolvedEmail) {
+                return { error: new Error('لم يتم العثور على حساب بهذه البيانات') };
+            }
+
+            if (!hasRealEmail(resolvedEmail)) {
+                return { error: new Error('لا يوجد بريد إلكتروني حقيقي مسجل لاسترجاع كلمة المرور لهذا الحساب. تواصل مع الأدمن.') };
+            }
+
+            await sendPasswordResetEmail(auth, resolvedEmail);
+            return { error: null };
+        } catch (error: any) {
+            if (error.code === 'auth/user-not-found') {
+                return { error: new Error('لم يتم العثور على حساب بهذه البيانات') };
+            }
+            return { error: error instanceof Error ? error : new Error(String(error)) };
+        }
+    };
+
+    // Add or change the account's recovery email — the ONLY thing that makes
+    // "forgot password" possible for an account, since the Firebase Auth email
+    // is otherwise the synthetic, undeliverable "username@itqan.local" address.
+    // Uses verifyBeforeUpdateEmail rather than updateEmail: Firebase sends a
+    // confirmation link to the NEW address, and the account's email only
+    // actually changes once that link is clicked — the sync back into Firestore
+    // (email + username_lookup) happens automatically next time this user signs
+    // in or reloads, in the onAuthStateChanged handler above.
+    const changeRecoveryEmail = async (newEmail: string, currentPassword: string): Promise<{ error: Error | null }> => {
+        if (!user || !user.email) {
+            return { error: new Error('No user logged in') };
+        }
+
+        try {
+            const credential = EmailAuthProvider.credential(user.email, currentPassword);
+            await reauthenticateWithCredential(user, credential);
+
+            await verifyBeforeUpdateEmail(user, newEmail);
+            return { error: null };
+        } catch (error: any) {
+            if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+                return { error: new Error('كلمة المرور الحالية غير صحيحة') };
+            }
+            if (error.code === 'auth/email-already-in-use') {
+                return { error: new Error('هذا البريد الإلكتروني مستخدم بالفعل') };
+            }
+            if (error.code === 'auth/too-many-requests') {
+                return { error: new Error('تم تجاوز عدد المحاولات المسموح بها. حاول لاحقاً') };
+            }
+            return { error: error instanceof Error ? error : new Error(String(error)) };
+        }
     };
 
     const value: AuthContextType = useMemo(() => ({
@@ -274,6 +545,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         signOut,
         updateProfile,
         completeOnboarding,
+        createTeacherAccount,
+        sendPasswordReset,
+        changeRecoveryEmail,
     }), [user, profile, session, isLoading]);
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

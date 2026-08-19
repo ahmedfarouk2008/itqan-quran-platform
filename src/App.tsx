@@ -15,6 +15,7 @@ import { TourProvider } from './contexts/TourContext';
 // Pages — lazy-loaded so each route's bundle is only fetched when it's visited
 const LandingPage = lazy(() => import('./pages/Landing/LandingPage'));
 const LoginPage = lazy(() => import('./pages/Auth/LoginPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/Auth/ForgotPasswordPage'));
 const SignupPage = lazy(() => import('./pages/Auth/SignupPage'));
 const OnboardingPage = lazy(() => import('./pages/Auth/OnboardingPage'));
 const StudentDashboard = lazy(() => import('./pages/Student/StudentDashboard'));
@@ -22,11 +23,19 @@ const SessionsPage = lazy(() => import('./pages/Student/SessionsPage'));
 const LearningPage = lazy(() => import('./pages/Student/LearningPage'));
 const HomeworkPage = lazy(() => import('./pages/Student/HomeworkPage'));
 const StudentProfileSettings = lazy(() => import('./pages/Student/StudentProfileSettings'));
+const QuranPage = lazy(() => import('./pages/Shared/QuranPage'));
 
 const TeacherDashboard = lazy(() => import('./pages/Teacher/TeacherDashboard'));
 const TeacherStudentsPage = lazy(() => import('./pages/Teacher/TeacherStudentsPage'));
 const TeacherSessionsPage = lazy(() => import('./pages/Teacher/TeacherSessionsPage'));
 const TeacherHomeworkPage = lazy(() => import('./pages/Teacher/TeacherHomeworkPage'));
+const TeacherProfileSettings = lazy(() => import('./pages/Teacher/TeacherProfileSettings'));
+
+const AdminDashboard = lazy(() => import('./pages/Admin/AdminDashboard'));
+const AdminTeachersPage = lazy(() => import('./pages/Admin/AdminTeachersPage'));
+const AdminStudentsPage = lazy(() => import('./pages/Admin/AdminStudentsPage'));
+const AdminMonitoringPage = lazy(() => import('./pages/Admin/AdminMonitoringPage'));
+const AdminProfileSettings = lazy(() => import('./pages/Admin/AdminProfileSettings'));
 
 import AppLayout from './components/Layout/AppLayout';
 
@@ -48,8 +57,16 @@ const PageLoader: React.FC = () => (
 
 const DEFAULT_TAB = 'dashboard';
 
+// Which :tab values each role is allowed to view — enforced in AppShell below so
+// typing another role's URL directly redirects instead of silently rendering it.
+const ALLOWED_TABS: Record<string, string[]> = {
+    student: ['dashboard', 'sessions', 'learning', 'homework', 'quran', 'settings'],
+    teacher: ['dashboard', 'sessions', 'teacher-sessions', 'students', 'teacher-students', 'homework', 'teacher-homework', 'quran', 'settings'],
+    admin: ['dashboard', 'admin-teachers', 'admin-students', 'admin-monitoring', 'quran', 'settings'],
+};
+
 const AppContent: React.FC = () => {
-    const { profile, isLoading, isAuthenticated, signIn, signUp, signOut, completeOnboarding } = useAuth();
+    const { profile, isLoading, isAuthenticated, signIn, signUp, signOut, completeOnboarding, sendPasswordReset } = useAuth();
     const { success, error: showError } = useToast();
     const navigate = useNavigate();
     const location = useLocation();
@@ -62,7 +79,7 @@ const AppContent: React.FC = () => {
         const isAppRoute = location.pathname.startsWith('/app');
 
         if (isAuthenticated && profile) {
-            const isAuthPage = ['/', '/login', '/signup', '/onboarding'].includes(location.pathname);
+            const isAuthPage = ['/', '/login', '/signup', '/onboarding', '/forgot-password'].includes(location.pathname);
             if (isAuthPage) {
                 navigate(`/app/${DEFAULT_TAB}`, { replace: true });
             }
@@ -82,13 +99,15 @@ const AppContent: React.FC = () => {
     };
 
     // Handle signup
-    const handleSignup = async (data: { name: string; username: string; phone?: string; password: string; role: 'student' | 'teacher' }) => {
+    const handleSignup = async (data: { name: string; username: string; phone: string; gender: 'male' | 'female'; recoveryEmail?: string; password: string; role: 'student' | 'teacher' }) => {
         const { error } = await signUp({
             name: data.name,
             username: data.username,
             password: data.password,
             role: data.role,
             phone: data.phone,
+            gender: data.gender,
+            recoveryEmail: data.recoveryEmail,
         });
 
         if (error) {
@@ -98,6 +117,14 @@ const AppContent: React.FC = () => {
 
         success('تم إنشاء الحساب بنجاح!');
         navigate(`/app/${DEFAULT_TAB}`);
+    };
+
+    // Handle forgot-password request
+    const handleForgotPassword = async (identifier: string) => {
+        const { error } = await sendPasswordReset(identifier);
+        if (error) {
+            throw error;
+        }
     };
 
     // Handle onboarding complete
@@ -133,7 +160,17 @@ const AppContent: React.FC = () => {
                         <LoginPage
                             onLogin={handleLogin}
                             onNavigateToSignup={() => navigate('/signup')}
+                            onNavigateToForgotPassword={() => navigate('/forgot-password')}
                             onBack={() => navigate('/')}
+                        />
+                    )}
+                />
+                <Route
+                    path="/forgot-password"
+                    element={(
+                        <ForgotPasswordPage
+                            onRequestReset={handleForgotPassword}
+                            onBack={() => navigate('/login')}
                         />
                     )}
                 />
@@ -179,11 +216,25 @@ const AppShell: React.FC<AppShellProps> = ({ profile, onLogout }) => {
     const activeTab = tab || DEFAULT_TAB;
     const onNavigate = (nextTab: string) => navigate(`/app/${nextTab}`);
 
+    // Route guard: redirect away from tabs that don't belong to this role
+    // (e.g. a student hitting /app/admin-students directly by URL).
+    const allowedTabs = ALLOWED_TABS[profile.role] || ALLOWED_TABS.student;
+    useEffect(() => {
+        if (!allowedTabs.includes(activeTab)) {
+            navigate(`/app/${DEFAULT_TAB}`, { replace: true });
+        }
+    }, [activeTab, allowedTabs, navigate]);
+
+    if (!allowedTabs.includes(activeTab)) {
+        return <PageLoader />;
+    }
+
     const layoutUser = {
         id: profile.id,
         name: profile.name,
         email: profile.email || undefined,
         role: profile.role as any,
+        gender: profile.gender,
         avatar: profile.avatar_url || undefined,
         level: profile.level as any,
         goals: profile.goals as any,
@@ -201,6 +252,8 @@ const AppShell: React.FC<AppShellProps> = ({ profile, onLogout }) => {
                 return <LearningPage onNavigate={onNavigate} />;
             case 'homework':
                 return <HomeworkPage onNavigate={onNavigate} />;
+            case 'quran':
+                return <QuranPage />;
             case 'settings':
                 return <StudentProfileSettings />;
             case 'dashboard':
@@ -220,10 +273,38 @@ const AppShell: React.FC<AppShellProps> = ({ profile, onLogout }) => {
             case 'teacher-homework':
             case 'homework':
                 return <TeacherHomeworkPage onNavigate={onNavigate} />;
+            case 'quran':
+                return <QuranPage />;
+            case 'settings':
+                return <TeacherProfileSettings />;
             case 'dashboard':
             default:
                 return <TeacherDashboard onNavigate={onNavigate} />;
         }
+    };
+
+    const renderAdminContent = () => {
+        switch (activeTab) {
+            case 'admin-teachers':
+                return <AdminTeachersPage />;
+            case 'admin-students':
+                return <AdminStudentsPage />;
+            case 'admin-monitoring':
+                return <AdminMonitoringPage />;
+            case 'quran':
+                return <QuranPage />;
+            case 'settings':
+                return <AdminProfileSettings />;
+            case 'dashboard':
+            default:
+                return <AdminDashboard onNavigate={onNavigate} />;
+        }
+    };
+
+    const renderContent = () => {
+        if (profile.role === 'admin') return renderAdminContent();
+        if (profile.role === 'teacher') return renderTeacherContent();
+        return renderStudentContent();
     };
 
     return (
@@ -233,7 +314,7 @@ const AppShell: React.FC<AppShellProps> = ({ profile, onLogout }) => {
             onTabChange={onNavigate}
             onLogout={onLogout}
         >
-            {profile.role === 'teacher' ? renderTeacherContent() : renderStudentContent()}
+            {renderContent()}
         </AppLayout>
     );
 };

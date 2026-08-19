@@ -1,6 +1,6 @@
 
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { initializeApp, getApps } from 'firebase/app';
+import { getAuth, signOut as firebaseSignOut } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
@@ -21,12 +21,32 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
 
+// Secondary Firebase App instance — used ONLY when an already-authenticated admin
+// creates another user's account (e.g. a new teacher). The Firebase JS SDK signs
+// in as whichever user was just created via createUserWithEmailAndPassword, so
+// running that call against the *primary* app would silently log the admin out.
+// A secondary app keeps its own isolated auth session that we discard afterwards.
+export const getSecondaryAuth = () => {
+    const secondaryApp = getApps().find(a => a.name === 'secondary') || initializeApp(firebaseConfig, 'secondary');
+    return getAuth(secondaryApp);
+};
+
+export const resetSecondaryAuth = async (): Promise<void> => {
+    const secondaryApp = getApps().find(a => a.name === 'secondary');
+    if (!secondaryApp) return;
+    await firebaseSignOut(getAuth(secondaryApp));
+};
+
 // Types migrated from Supabase
 export type Profile = {
     id: string;
     created_at: string;
     updated_at: string;
     name: string;
+    // The sign-in username (not the Firebase Auth email). Kept alongside `email` so
+    // features like changing the recovery email can find/update the matching
+    // username_lookup/{username} document without guessing it back out of `email`.
+    username: string | null;
     email: string | null;
     phone: string | null;
     role: 'student' | 'teacher' | 'admin';
@@ -43,6 +63,11 @@ export type Profile = {
     memorized_ayahs: number | null;
     teacher_notes: Array<{ type: 'warning' | 'success'; text: string; date: string }> | null;
     total_surahs: number | null;
+    // Only meaningful for role === 'student': which teacher this student is assigned to.
+    // Assigned by an admin; null means "unassigned".
+    teacher_id: string | null;
+    // Drives gendered Arabic labels (طالب/طالبة, معلم/معلمة) across the UI.
+    gender: 'male' | 'female' | null;
 };
 
 export type Session = {

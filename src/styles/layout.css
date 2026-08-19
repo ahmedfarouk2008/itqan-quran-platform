@@ -163,8 +163,34 @@
         background: white;
         border-top: 1px solid #e5e7eb;
         z-index: 2000;
-        justify-content: space-around;
+        justify-content: flex-start;
+        align-items: stretch;
+        overflow-x: auto;
+    }
+
+    .bottom-nav-item {
+        display: flex;
+        flex-direction: column;
         align-items: center;
+        justify-content: center;
+        gap: 2px;
+        flex: 1 0 64px;
+        min-width: 64px;
+        border: none;
+        background: transparent;
+        color: #6b7280;
+        cursor: pointer;
+        padding: 6px 4px;
+    }
+
+    .bottom-nav-item.active {
+        color: #059669;
+    }
+
+    .bottom-nav-item-label {
+        font-size: 0.7rem;
+        font-weight: 500;
+        white-space: nowrap;
     }
 
     .mobile-header {

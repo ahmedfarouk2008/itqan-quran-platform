@@ -9,10 +9,11 @@ import '../../styles/pages/auth.css';
 interface LoginPageProps {
     onLogin: (username: string, password: string) => Promise<void>;
     onNavigateToSignup: () => void;
+    onNavigateToForgotPassword: () => void;
     onBack: () => void;
 }
 
-const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onNavigateToSignup, onBack }) => {
+const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onNavigateToSignup, onNavigateToForgotPassword, onBack }) => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -24,7 +25,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onNavigateToSignup, onBa
         setErrors({});
 
         const newErrors: { username?: string; password?: string } = {};
-        if (!username.trim()) newErrors.username = 'اسم المستخدم مطلوب';
+        if (!username.trim()) newErrors.username = 'اسم المستخدم أو رقم الهاتف مطلوب';
         if (!password) newErrors.password = 'كلمة المرور مطلوبة';
 
         if (Object.keys(newErrors).length > 0) {
@@ -37,7 +38,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onNavigateToSignup, onBa
         try {
             await onLogin(username, password);
         } catch (err: any) {
-            setErrors({ general: err.message || 'اسم المستخدم أو كلمة المرور غير صحيحة' });
+            setErrors({ general: err.message || 'اسم المستخدم أو رقم الهاتف أو كلمة المرور غير صحيحة' });
         } finally {
             setIsLoading(false);
         }
@@ -76,13 +77,13 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onNavigateToSignup, onBa
 
                     <div className="form-group">
                         <label className="form-label" htmlFor="username">
-                            اسم المستخدم
+                            اسم المستخدم أو رقم الهاتف
                         </label>
                         <input
                             id="username"
                             type="text"
                             className={`form-input ${errors.username ? 'input-error' : ''}`}
-                            placeholder="أدخل اسم المستخدم"
+                            placeholder="اسم المستخدم أو رقم الهاتف"
                             value={username}
                             onChange={(e) => {
                                 setUsername(e.target.value);
@@ -122,6 +123,12 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onNavigateToSignup, onBa
                             </button>
                         </div>
                         {errors.password && <span className="error-message" style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '0.25rem', display: 'block' }}>{errors.password}</span>}
+                    </div>
+
+                    <div style={{ textAlign: 'left' }}>
+                        <button type="button" className="auth-link" onClick={onNavigateToForgotPassword} style={{ fontSize: '0.875rem' }}>
+                            نسيت كلمة المرور؟
+                        </button>
                     </div>
 
                     <button

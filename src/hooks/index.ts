@@ -3,6 +3,7 @@
 // ==============================================
 
 export { useSessions } from './useSessions';
+export { useAllSessions } from './useAllSessions';
 export { useHomework } from './useHomework';
 export { useMessages } from './useMessages';
 export { useTeachers } from './useTeachers';

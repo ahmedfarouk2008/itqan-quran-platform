@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { getAvatarFallbackUrl } from '../Shared/avatarFallback';
+import RecoveryEmailCard from '../Shared/RecoveryEmailCard';
 import '../../styles/pages/profile-settings.css';
 
 const StudentProfileSettings: React.FC = () => {
@@ -230,6 +231,8 @@ const StudentProfileSettings: React.FC = () => {
                         </form>
                     </div>
                 </div>
+
+                <RecoveryEmailCard />
             </div>
         </div>
     );

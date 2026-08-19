@@ -56,7 +56,7 @@ const InstallPrompt: React.FC = () => {
     return (
         <div className="pwa-install-prompt">
             <div className="pwa-icon">
-                <img src="/pwa-192x192.png" alt="Itqan" style={{ width: '100%', height: '100%', borderRadius: '12px' }} />
+                <img src="/pwa-192x192.png" alt="Itqan" loading="lazy" style={{ width: '100%', height: '100%', borderRadius: '12px' }} />
             </div>
             <div className="pwa-content">
                 <div className="pwa-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>

@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db, Message } from '../lib/firebase';
-import { collection, query, where, orderBy, getDocs, addDoc, updateDoc, doc, onSnapshot, or, and } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, getDocs, addDoc, updateDoc, doc, onSnapshot, or, and } from 'firebase/firestore';
+
+const MESSAGES_QUERY_LIMIT = 500;
 import { useAuth } from '../contexts/AuthContext';
 
 // ==============================================
@@ -45,7 +47,8 @@ export const useMessages = (conversationPartnerId?: string): UseMessagesReturn =
                         and(where('sender_id', '==', user.uid), where('receiver_id', '==', conversationPartnerId)),
                         and(where('sender_id', '==', conversationPartnerId), where('receiver_id', '==', user.uid))
                     ),
-                    orderBy('created_at', 'asc')
+                    orderBy('created_at', 'asc'),
+                    limit(MESSAGES_QUERY_LIMIT)
                 );
             } else {
                 // Fetch all messages involving the user
@@ -55,7 +58,8 @@ export const useMessages = (conversationPartnerId?: string): UseMessagesReturn =
                         where('sender_id', '==', user.uid),
                         where('receiver_id', '==', user.uid)
                     ),
-                    orderBy('created_at', 'asc')
+                    orderBy('created_at', 'asc'),
+                    limit(MESSAGES_QUERY_LIMIT)
                 );
             }
 
@@ -93,7 +97,8 @@ export const useMessages = (conversationPartnerId?: string): UseMessagesReturn =
         // Ref: filter: receiver_id=eq.user.id
         const q = query(
             collection(db, 'messages'),
-            where('receiver_id', '==', user.uid)
+            where('receiver_id', '==', user.uid),
+            limit(MESSAGES_QUERY_LIMIT)
         );
 
         const unsubscribe = onSnapshot(q, (snapshot) => {

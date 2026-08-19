@@ -242,7 +242,7 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
                         <div className="card-header centered">
                             <div className="student-avatar large">
                                 {student.avatar ? (
-                                    <img width={50} height={50} src={student.avatar} alt={student.name} />
+                                    <img width={50} height={50} src={student.avatar} alt={student.name} loading="lazy" />
                                 ) : (
                                     student.name.charAt(0)
                                 )}
@@ -476,4 +476,4 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
     );
 };
 
-export default TeacherStudentsPage;
+export default React.memo(TeacherStudentsPage);

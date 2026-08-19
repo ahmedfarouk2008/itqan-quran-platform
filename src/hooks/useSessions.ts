@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db, Session } from '../lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, getDocs, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { notificationService } from '../services/notificationService';
+
+const SESSIONS_QUERY_LIMIT = 300;
 
 // ==============================================
 // Sessions Hook - إدارة الجلسات
@@ -53,8 +55,9 @@ export const useSessions = (): UseSessionsReturn => {
 
             const q = query(
                 collection(db, 'sessions'),
-                where(column, '==', user.uid)
-                // orderBy('scheduled_at', 'asc') // Commented to avoid needing composite index
+                where(column, '==', user.uid),
+                orderBy('scheduled_at', 'asc'),
+                limit(SESSIONS_QUERY_LIMIT)
             );
 
             const querySnapshot = await getDocs(q);
@@ -62,9 +65,6 @@ export const useSessions = (): UseSessionsReturn => {
             querySnapshot.forEach((doc) => {
                 sessionsData.push({ ...doc.data(), id: doc.id } as Session);
             });
-
-            // Client-side sort
-            sessionsData.sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime());
 
             setSessions(sessionsData);
         } catch (err) {
@@ -88,7 +88,8 @@ export const useSessions = (): UseSessionsReturn => {
 
         const q = query(
             collection(db, 'sessions'),
-            where(column, '==', user.uid)
+            where(column, '==', user.uid),
+            limit(SESSIONS_QUERY_LIMIT)
         );
 
         const unsubscribe = onSnapshot(q, (snapshot) => {

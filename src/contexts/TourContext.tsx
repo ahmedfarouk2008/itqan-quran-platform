@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useRef } from 'react';
+import React, { createContext, useContext, useRef, useCallback, useMemo } from 'react';
 import { driver, Driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import { studentTourSteps, teacherTourSteps } from '../config/tourSteps';
@@ -13,7 +13,7 @@ const TourContext = createContext<TourContextType | undefined>(undefined);
 export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const driverObj = useRef<Driver | null>(null);
 
-    const startTour = (role: 'student' | 'teacher', force = false) => {
+    const startTour = useCallback((role: 'student' | 'teacher', force = false) => {
         const tourKey = `itqan_tour_seen_${role}`;
 
         // Check if already seen
@@ -38,10 +38,12 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
 
         driverObj.current.drive();
-    };
+    }, []);
+
+    const value = useMemo(() => ({ startTour }), [startTour]);
 
     return (
-        <TourContext.Provider value={{ startTour }}>
+        <TourContext.Provider value={value}>
             {children}
         </TourContext.Provider>
     );

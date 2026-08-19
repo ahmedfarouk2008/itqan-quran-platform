@@ -11,6 +11,7 @@ import {
 import { updatePassword as firebaseUpdatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { getAvatarFallbackUrl } from '../Shared/avatarFallback';
 import '../../styles/pages/profile-settings.css';
 
 // Reuse the same CSS as StudentProfileSettings since the layout is identical
@@ -113,8 +114,9 @@ const TeacherProfileSettings: React.FC = () => {
                         <div className="avatar-section">
                             <div className="avatar-preview">
                                 <img
-                                    src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.name || '')}&background=10b981&color=fff`}
+                                    src={profile?.avatar_url || getAvatarFallbackUrl(profile?.name || '')}
                                     alt="Profile"
+                                    loading="lazy"
                                 />
                                 <button type="button" className="change-avatar-btn">
                                     <Camera size={16} />

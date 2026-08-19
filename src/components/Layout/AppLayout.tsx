@@ -13,6 +13,7 @@ import {
 import { UserRole, User as UserType } from '../../types';
 import NotificationDropdown from '../Notifications/NotificationDropdown';
 import InstallPrompt from '../PWA/InstallPrompt';
+import { getAvatarFallbackUrl } from '../../pages/Shared/avatarFallback';
 import '../../styles/layout.css';
 
 // ==============================================
@@ -137,9 +138,10 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                 <div className="sidebar-footer">
                     <div className="sidebar-user">
                         <img
-                            src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=10b981&color=fff`}
+                            src={user.avatar || getAvatarFallbackUrl(user.name)}
                             alt={user.name}
                             className="sidebar-user-avatar"
+                            loading="lazy"
                         />
                         <div className="sidebar-user-info">
                             <span className="sidebar-user-name">{user.name}</span>

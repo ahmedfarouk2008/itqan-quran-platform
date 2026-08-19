@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db, Profile } from '../lib/firebase';
-import { collection, query, where, getDocs, updateDoc, deleteDoc, doc } from 'firebase/firestore';
+import { collection, query, where, limit, getDocs, updateDoc, deleteDoc, doc } from 'firebase/firestore';
+
+const STUDENTS_QUERY_LIMIT = 300;
 import { useAuth } from '../contexts/AuthContext';
 
 // ==============================================
@@ -36,7 +38,8 @@ export const useStudents = (): UseStudentsReturn => {
             // Fetch all students
             const studentsQuery = query(
                 collection(db, 'users'),
-                where('role', '==', 'student')
+                where('role', '==', 'student'),
+                limit(STUDENTS_QUERY_LIMIT)
             );
 
             const studentsSnapshot = await getDocs(studentsQuery);

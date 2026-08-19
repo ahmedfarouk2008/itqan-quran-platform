@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, ReactNode } from 'react';
 
 // ==============================================
 // Toast Context - إدارة الإشعارات
@@ -55,7 +55,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const warning = useCallback((message: string) => showToast(message, 'warning'), [showToast]);
     const info = useCallback((message: string) => showToast(message, 'info'), [showToast]);
 
-    const value: ToastContextType = {
+    const value: ToastContextType = useMemo(() => ({
         toasts,
         showToast,
         removeToast,
@@ -63,7 +63,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         error,
         warning,
         info,
-    };
+    }), [toasts, showToast, removeToast, success, error, warning, info]);
 
     return (
         <ToastContext.Provider value={value}>

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { getAvatarFallbackUrl } from '../Shared/avatarFallback';
 import {
     Calendar,
     Clock,
@@ -106,9 +107,10 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavigate })
                 <div className="header-welcome">
                     <div className="welcome-avatar">
                         <img
-                            src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=10b981&color=fff`}
+                            src={user.avatar || getAvatarFallbackUrl(user.name)}
                             alt={user.name}
                             className="avatar avatar-lg"
+                            loading="lazy"
                         />
                         {/* Streak Badge removed */}
                     </div>
@@ -260,4 +262,4 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavigate })
     );
 };
 
-export default StudentDashboard;
+export default React.memo(StudentDashboard);

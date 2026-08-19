@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { getAvatarFallbackUrl } from '../Shared/avatarFallback';
 import '../../styles/pages/profile-settings.css';
 
 const StudentProfileSettings: React.FC = () => {
@@ -107,9 +108,10 @@ const StudentProfileSettings: React.FC = () => {
                         <div className="profile-avatar-section">
                             <div className="avatar-wrapper">
                                 <img
-                                    src={avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`}
+                                    src={avatarUrl || getAvatarFallbackUrl(name, 'random')}
                                     alt={name}
                                     className="profile-avatar"
+                                    loading="lazy"
                                     style={{ objectFit: 'cover' }}
                                 />
                                 <label className="change-avatar-btn" style={{ cursor: 'pointer' }}>
@@ -233,4 +235,4 @@ const StudentProfileSettings: React.FC = () => {
     );
 };
 
-export default StudentProfileSettings;
+export default React.memo(StudentProfileSettings);

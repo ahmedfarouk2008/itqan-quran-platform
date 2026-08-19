@@ -208,6 +208,7 @@ const TeacherHomeworkPage: React.FC<TeacherHomeworkPageProps> = ({ onNavigate: _
                                             <img
                                                 src={student.avatar}
                                                 alt={student.name}
+                                                loading="lazy"
                                                 style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
                                             />
                                         ) : (
@@ -420,4 +421,4 @@ const TeacherHomeworkPage: React.FC<TeacherHomeworkPageProps> = ({ onNavigate: _
     );
 };
 
-export default TeacherHomeworkPage;
+export default React.memo(TeacherHomeworkPage);

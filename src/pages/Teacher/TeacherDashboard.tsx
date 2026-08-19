@@ -321,4 +321,4 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }) => {
     );
 };
 
-export default TeacherDashboard;
+export default React.memo(TeacherDashboard);

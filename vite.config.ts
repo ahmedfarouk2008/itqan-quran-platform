@@ -58,12 +58,18 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 550,
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom'],
-          // Add other libraries here if needed
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react') || id.includes('react-dom')) return 'vendor';
+            if (id.includes('firebase')) return 'firebase';
+            return 'vendor-misc';
+          }
+          if (id.includes('/src/pages/Student/')) return 'student-pages';
+          if (id.includes('/src/pages/Teacher/')) return 'teacher-pages';
+          if (id.includes('/src/pages/Auth/')) return 'auth-pages';
         },
       },
     },

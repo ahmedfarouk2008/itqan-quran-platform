@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '../lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, limit, getDocs, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
+
+const FOLLOW_UP_RECORDS_QUERY_LIMIT = 300;
 import { useAuth } from '../contexts/AuthContext';
 import { FollowUpRecord } from '../components/Homework/FollowUpTable';
 import { notificationService } from '../services/notificationService';
@@ -37,7 +39,8 @@ export const useFollowUpRecords = (studentId: string | null): UseFollowUpRecords
 
             const q = query(
                 collection(db, 'follow_up_records'),
-                where('student_id', '==', studentId)
+                where('student_id', '==', studentId),
+                limit(FOLLOW_UP_RECORDS_QUERY_LIMIT)
             );
 
             const querySnapshot = await getDocs(q);
@@ -69,7 +72,8 @@ export const useFollowUpRecords = (studentId: string | null): UseFollowUpRecords
 
         const q = query(
             collection(db, 'follow_up_records'),
-            where('student_id', '==', studentId)
+            where('student_id', '==', studentId),
+            limit(FOLLOW_UP_RECORDS_QUERY_LIMIT)
         );
 
         const unsubscribe = onSnapshot(q, (snapshot) => {

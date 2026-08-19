@@ -39,4 +39,4 @@ const HomeworkPage: React.FC<HomeworkPageProps> = () => {
     );
 };
 
-export default HomeworkPage;
+export default React.memo(HomeworkPage);

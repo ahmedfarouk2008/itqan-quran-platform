@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db, Profile, TeacherSlot } from '../lib/firebase';
-import { collection, query, where, orderBy, getDocs, writeBatch, doc } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, getDocs, writeBatch, doc } from 'firebase/firestore';
+
+const TEACHERS_QUERY_LIMIT = 200;
 
 // ==============================================
 // Teachers Hook - إدارة المعلمات
@@ -28,8 +30,8 @@ export const useTeachers = (): UseTeachersReturn => {
             const q = query(
                 collection(db, 'users'), // Changed from 'profiles' to 'users' based on AuthContext
                 where('role', '==', 'teacher'),
-                where('role', '==', 'teacher')
                 // orderBy('rating', 'desc') // Removed to include teachers with null rating
+                limit(TEACHERS_QUERY_LIMIT)
             );
 
             const querySnapshot = await getDocs(q);
@@ -58,7 +60,8 @@ export const useTeachers = (): UseTeachersReturn => {
                 where('teacher_id', '==', teacherId),
                 where('is_available', '==', true),
                 orderBy('day_of_week', 'asc'),
-                orderBy('start_time', 'asc')
+                orderBy('start_time', 'asc'),
+                limit(100)
             );
 
             const querySnapshot = await getDocs(q);

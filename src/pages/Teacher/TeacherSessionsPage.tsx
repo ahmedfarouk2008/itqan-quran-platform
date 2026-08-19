@@ -395,7 +395,7 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
                                             <div className="student-info-group">
                                                 <div className="student-avatar">
                                                     {session.studentAvatar ? (
-                                                        <img width={50} height={50} src={session.studentAvatar} alt={session.studentName} />
+                                                        <img width={50} height={50} src={session.studentAvatar} alt={session.studentName} loading="lazy" />
                                                     ) : (
                                                         session.studentName.charAt(0)
                                                     )}
@@ -493,7 +493,7 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
                                 <div className="student-cell">
                                     <div className="student-avatar small">
                                         {session.studentAvatar ? (
-                                            <img width={50} height={50} src={session.studentAvatar} alt={session.studentName} />
+                                            <img width={50} height={50} src={session.studentAvatar} alt={session.studentName} loading="lazy" />
                                         ) : (
                                             session.studentName.charAt(0)
                                         )}
@@ -632,4 +632,4 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
     );
 };
 
-export default TeacherSessionsPage;
+export default React.memo(TeacherSessionsPage);

@@ -87,4 +87,4 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   );
 };
 
-export default LearningPage;
+export default React.memo(LearningPage);

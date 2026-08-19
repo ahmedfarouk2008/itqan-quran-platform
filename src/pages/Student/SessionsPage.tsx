@@ -353,4 +353,4 @@ const BookingModal: React.FC<BookingModalProps> = ({ onClose }) => {
     );
 };
 
-export default SessionsPage;
+export default React.memo(SessionsPage);

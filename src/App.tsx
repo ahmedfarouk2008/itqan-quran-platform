@@ -1,58 +1,75 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
+import {
+    BrowserRouter,
+    Routes,
+    Route,
+    Navigate,
+    useNavigate,
+    useLocation,
+    useParams,
+} from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider, useToast } from './contexts/ToastContext';
 import { TourProvider } from './contexts/TourContext';
 
-// Pages
-import LandingPage from './pages/Landing/LandingPage';
-import LoginPage from './pages/Auth/LoginPage';
-import SignupPage from './pages/Auth/SignupPage';
-import OnboardingPage from './pages/Auth/OnboardingPage';
-import StudentDashboard from './pages/Student/StudentDashboard';
-import SessionsPage from './pages/Student/SessionsPage';
-import LearningPage from './pages/Student/LearningPage';
-import HomeworkPage from './pages/Student/HomeworkPage';
-import StudentProfileSettings from './pages/Student/StudentProfileSettings';
+// Pages — lazy-loaded so each route's bundle is only fetched when it's visited
+const LandingPage = lazy(() => import('./pages/Landing/LandingPage'));
+const LoginPage = lazy(() => import('./pages/Auth/LoginPage'));
+const SignupPage = lazy(() => import('./pages/Auth/SignupPage'));
+const OnboardingPage = lazy(() => import('./pages/Auth/OnboardingPage'));
+const StudentDashboard = lazy(() => import('./pages/Student/StudentDashboard'));
+const SessionsPage = lazy(() => import('./pages/Student/SessionsPage'));
+const LearningPage = lazy(() => import('./pages/Student/LearningPage'));
+const HomeworkPage = lazy(() => import('./pages/Student/HomeworkPage'));
+const StudentProfileSettings = lazy(() => import('./pages/Student/StudentProfileSettings'));
 
-import {
-    TeacherDashboard,
-    TeacherStudentsPage,
-    TeacherSessionsPage,
-    TeacherHomeworkPage,
-} from './pages/Teacher';
+const TeacherDashboard = lazy(() => import('./pages/Teacher/TeacherDashboard'));
+const TeacherStudentsPage = lazy(() => import('./pages/Teacher/TeacherStudentsPage'));
+const TeacherSessionsPage = lazy(() => import('./pages/Teacher/TeacherSessionsPage'));
+const TeacherHomeworkPage = lazy(() => import('./pages/Teacher/TeacherHomeworkPage'));
+
 import AppLayout from './components/Layout/AppLayout';
 
 // Styles
 import './styles/globals.css';
 
 // ==============================================
-// App Component with Supabase Auth
+// App Component with Firebase Auth + React Router
 // ==============================================
 
-type AppView =
-    | 'landing'
-    | 'login'
-    | 'signup'
-    | 'onboarding'
-    | 'app';
+const PageLoader: React.FC = () => (
+    <div className="loading-screen">
+        <div className="loading-content">
+            <div className="loading-spinner" />
+            <span>جاري التحميل...</span>
+        </div>
+    </div>
+);
+
+const DEFAULT_TAB = 'dashboard';
 
 const AppContent: React.FC = () => {
     const { profile, isLoading, isAuthenticated, signIn, signUp, signOut, completeOnboarding } = useAuth();
     const { success, error: showError } = useToast();
-    const [currentView, setCurrentView] = useState<AppView>('landing');
-    const [activeTab, setActiveTab] = useState('dashboard');
+    const navigate = useNavigate();
+    const location = useLocation();
 
-    // Check if user needs onboarding or should be redirected
+    // Redirect based on auth state — mirrors the previous currentView state machine,
+    // but now expressed as URL navigation so deep links and the back button work.
     useEffect(() => {
-        if (!isLoading) {
-            if (isAuthenticated && profile) {
-                setCurrentView('app');
-            } else if (!isAuthenticated) {
-                // Return to landing page if not authenticated
-                setCurrentView('landing');
+        if (isLoading) return;
+
+        const isAppRoute = location.pathname.startsWith('/app');
+
+        if (isAuthenticated && profile) {
+            const isAuthPage = ['/', '/login', '/signup', '/onboarding'].includes(location.pathname);
+            if (isAuthPage) {
+                navigate(`/app/${DEFAULT_TAB}`, { replace: true });
             }
+        } else if (!isAuthenticated && isAppRoute) {
+            navigate('/', { replace: true });
         }
-    }, [isAuthenticated, profile, isLoading]);
+    }, [isAuthenticated, profile, isLoading, location.pathname, navigate]);
 
     // Handle login
     const handleLogin = async (email: string, password: string) => {
@@ -80,7 +97,7 @@ const AppContent: React.FC = () => {
         }
 
         success('تم إنشاء الحساب بنجاح!');
-        setCurrentView('app');
+        navigate(`/app/${DEFAULT_TAB}`);
     };
 
     // Handle onboarding complete
@@ -91,156 +108,148 @@ const AppContent: React.FC = () => {
             return;
         }
         success('مرحباً بك في إتقان!');
-        setCurrentView('app');
-        setActiveTab('dashboard');
+        navigate(`/app/${DEFAULT_TAB}`);
     };
 
     // Handle logout
     const handleLogout = async () => {
         await signOut();
-        setCurrentView('landing');
+        navigate('/');
         success('تم تسجيل الخروج');
     };
 
     // Loading state
     if (isLoading) {
-        return (
-            <div className="loading-screen">
-                <div className="loading-content">
-                    <div className="loading-spinner" />
-                    <span>جاري التحميل...</span>
-                </div>
-            </div>
-        );
+        return <PageLoader />;
     }
 
-    // Render based on current view
-    const renderView = () => {
-        switch (currentView) {
-            case 'landing':
-                return (
-                    <LandingPage
-                        onGetStarted={() => setCurrentView('login')}
-                    />
-                );
-
-            case 'login':
-                return (
-                    <LoginPage
-                        onLogin={handleLogin}
-                        onNavigateToSignup={() => setCurrentView('signup')}
-                        onBack={() => setCurrentView('landing')}
-                    />
-                );
-
-            case 'signup':
-                return (
-                    <SignupPage
-                        onSignup={handleSignup as any}
-                        onNavigateToLogin={() => setCurrentView('login')}
-                        onBack={() => setCurrentView('landing')}
-                    />
-                );
-
-            case 'onboarding':
-                return (
-                    <OnboardingPage
-                        onComplete={handleOnboardingComplete as any}
-                        onBack={() => setCurrentView('signup')}
-                    />
-                );
-
-            case 'app':
-                if (!profile) return null;
-
-                // Create user object for layout
-                const layoutUser = {
-                    id: profile.id,
-                    name: profile.name,
-                    email: profile.email || undefined,
-                    role: profile.role as any,
-                    avatar: profile.avatar_url || undefined,
-                    level: profile.level as any,
-                    goals: profile.goals as any,
-                    createdAt: profile.created_at,
-                    currentSurah: profile.current_surah || undefined,
-                    currentAyah: profile.current_ayah || undefined,
-                    totalMemorized: profile.memorized_ayahs || undefined,
-                };
-
-                return (
-                    <AppLayout
-                        user={layoutUser as any}
-                        activeTab={activeTab}
-                        onTabChange={setActiveTab}
-                        onLogout={handleLogout}
-                    >
-                        {profile.role === 'teacher'
-                            ? renderTeacherContent()
-                            : renderStudentContent(layoutUser)
-                        }
-                    </AppLayout>
-                );
-
-            default:
-                return <LandingPage onGetStarted={() => setCurrentView('login')} />;
-        }
-    };
-
-    // Render student content based on active tab
-    const renderStudentContent = (layoutUser: any) => {
-        switch (activeTab) {
-            case 'dashboard':
-                return <StudentDashboard user={layoutUser} onNavigate={setActiveTab} />;
-            case 'sessions':
-                return <SessionsPage onNavigate={setActiveTab} />;
-            case 'learning':
-                return <LearningPage onNavigate={setActiveTab} />;
-            case 'homework':
-                return <HomeworkPage onNavigate={setActiveTab} />;
-            case 'settings':
-                return <StudentProfileSettings />;
-
-            default:
-                return <StudentDashboard user={layoutUser} onNavigate={setActiveTab} />;
-        }
-    };
-
-    // Render teacher content based on active tab
-    const renderTeacherContent = () => {
-        switch (activeTab) {
-            case 'dashboard':
-                return <TeacherDashboard onNavigate={setActiveTab} />;
-            case 'teacher-sessions':
-            case 'sessions':
-                return <TeacherSessionsPage onNavigate={setActiveTab} />;
-            case 'teacher-students':
-            case 'students':
-                return <TeacherStudentsPage onNavigate={setActiveTab} />;
-            case 'teacher-homework':
-            case 'homework':
-                return <TeacherHomeworkPage onNavigate={setActiveTab} />;
-
-            default:
-                return <TeacherDashboard onNavigate={setActiveTab} />;
-        }
-    };
-
-
-    return renderView();
+    return (
+        <Suspense fallback={<PageLoader />}>
+            <Routes>
+                <Route path="/" element={<LandingPage onGetStarted={() => navigate('/login')} />} />
+                <Route
+                    path="/login"
+                    element={(
+                        <LoginPage
+                            onLogin={handleLogin}
+                            onNavigateToSignup={() => navigate('/signup')}
+                            onBack={() => navigate('/')}
+                        />
+                    )}
+                />
+                <Route
+                    path="/signup"
+                    element={(
+                        <SignupPage
+                            onSignup={handleSignup as any}
+                            onNavigateToLogin={() => navigate('/login')}
+                            onBack={() => navigate('/')}
+                        />
+                    )}
+                />
+                <Route
+                    path="/onboarding"
+                    element={(
+                        <OnboardingPage
+                            onComplete={handleOnboardingComplete as any}
+                            onBack={() => navigate('/signup')}
+                        />
+                    )}
+                />
+                <Route path="/app" element={<Navigate to={`/app/${DEFAULT_TAB}`} replace />} />
+                <Route
+                    path="/app/:tab"
+                    element={profile ? <AppShell profile={profile} onLogout={handleLogout} /> : <PageLoader />}
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+        </Suspense>
+    );
 };
 
+interface AppShellProps {
+    profile: NonNullable<ReturnType<typeof useAuth>['profile']>;
+    onLogout: () => void;
+}
+
+// Renders the authenticated app shell (sidebar/nav + active page) for the current :tab route param
+const AppShell: React.FC<AppShellProps> = ({ profile, onLogout }) => {
+    const { tab } = useParams<{ tab: string }>();
+    const navigate = useNavigate();
+    const activeTab = tab || DEFAULT_TAB;
+    const onNavigate = (nextTab: string) => navigate(`/app/${nextTab}`);
+
+    const layoutUser = {
+        id: profile.id,
+        name: profile.name,
+        email: profile.email || undefined,
+        role: profile.role as any,
+        avatar: profile.avatar_url || undefined,
+        level: profile.level as any,
+        goals: profile.goals as any,
+        createdAt: profile.created_at,
+        currentSurah: profile.current_surah || undefined,
+        currentAyah: profile.current_ayah || undefined,
+        totalMemorized: profile.memorized_ayahs || undefined,
+    };
+
+    const renderStudentContent = () => {
+        switch (activeTab) {
+            case 'sessions':
+                return <SessionsPage onNavigate={onNavigate} />;
+            case 'learning':
+                return <LearningPage onNavigate={onNavigate} />;
+            case 'homework':
+                return <HomeworkPage onNavigate={onNavigate} />;
+            case 'settings':
+                return <StudentProfileSettings />;
+            case 'dashboard':
+            default:
+                return <StudentDashboard user={layoutUser} onNavigate={onNavigate} />;
+        }
+    };
+
+    const renderTeacherContent = () => {
+        switch (activeTab) {
+            case 'teacher-sessions':
+            case 'sessions':
+                return <TeacherSessionsPage onNavigate={onNavigate} />;
+            case 'teacher-students':
+            case 'students':
+                return <TeacherStudentsPage onNavigate={onNavigate} />;
+            case 'teacher-homework':
+            case 'homework':
+                return <TeacherHomeworkPage onNavigate={onNavigate} />;
+            case 'dashboard':
+            default:
+                return <TeacherDashboard onNavigate={onNavigate} />;
+        }
+    };
+
+    return (
+        <AppLayout
+            user={layoutUser as any}
+            activeTab={activeTab}
+            onTabChange={onNavigate}
+            onLogout={onLogout}
+        >
+            {profile.role === 'teacher' ? renderTeacherContent() : renderStudentContent()}
+        </AppLayout>
+    );
+};
 
 // Main App with Providers
 const App: React.FC = () => {
     return (
-        <AuthProvider>
-            <ToastProvider>
-                <TourProvider>
-                    <AppContent />
-                </TourProvider>
-            </ToastProvider>
-        </AuthProvider>
+        <BrowserRouter>
+            <AuthProvider>
+                <ToastProvider>
+                    <TourProvider>
+                        <AppContent />
+                    </TourProvider>
+                </ToastProvider>
+            </AuthProvider>
+        </BrowserRouter>
     );
 };
 

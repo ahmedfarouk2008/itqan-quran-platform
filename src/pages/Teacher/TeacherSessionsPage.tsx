@@ -31,6 +31,7 @@ interface Session {
     studentAvatar: string | null;
     date: string;
     time: string;
+    scheduledAt: string; // raw ISO timestamp, needed to know when the duration has elapsed
     duration: number;
     type: 'حفظ' | 'مراجعة' | 'تجويد' | 'تفسير';
     surah: string;
@@ -175,6 +176,7 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
                 studentAvatar: student?.avatar_url || null,
                 date: new Date(s.scheduled_at).toLocaleDateString('en-CA'),
                 time: new Date(s.scheduled_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+                scheduledAt: s.scheduled_at,
                 duration: s.duration,
                 type: s.type as Session['type'],
                 surah: s.notes || 'غير محدد',
@@ -185,11 +187,30 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
         });
     }, [firebaseSessions, students]);
 
+    const editingSession = useMemo(
+        () => sessions.find(s => s.id === editingSessionId) || null,
+        [sessions, editingSessionId]
+    );
+
     const handleAcceptSession = async (id: string) => {
         const { error } = await updateSession(id, { status: 'مؤكدة' });
         if (error) {
             alert('حدث خطأ أثناء قبول الجلسة');
             console.error(error);
+        }
+    };
+
+    // Only becomes possible once the session's scheduled duration has actually
+    // elapsed — a teacher shouldn't be able to mark a session "مكتملة" while
+    // it's still supposed to be running.
+    const canMarkComplete = (session: Session): boolean =>
+        session.status === 'scheduled' &&
+        new Date(session.scheduledAt).getTime() + session.duration * 60000 <= Date.now();
+
+    const handleMarkComplete = async (id: string) => {
+        const { error } = await updateSession(id, { status: 'مكتملة' });
+        if (error) {
+            alert('حدث خطأ أثناء تحديد الجلسة كمكتملة');
         }
     };
 
@@ -427,7 +448,12 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
                                         <div className="session-actions">
                                             {session.status !== 'pending' && (
                                                 <>
-
+                                                    {canMarkComplete(session) && (
+                                                        <button className="action-btn success" onClick={() => handleMarkComplete(session.id)}>
+                                                            <Check size={16} />
+                                                            تحديد كمكتملة
+                                                        </button>
+                                                    )}
                                                     <button className="action-btn" onClick={() => handleEditClick(session)}>
                                                         <Edit size={16} />
                                                     </button>
@@ -528,6 +554,11 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
                                         </>
                                     ) : (
                                         <>
+                                            {canMarkComplete(session) && (
+                                                <button className="icon-btn success" title="تحديد كمكتملة" onClick={() => handleMarkComplete(session.id)}>
+                                                    <Check size={16} />
+                                                </button>
+                                            )}
                                             <button className="icon-btn" onClick={() => handleEditClick(session)}>
                                                 <Edit size={16} />
                                             </button>
@@ -625,7 +656,11 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
                                     className="p-3 border border-gray-200 rounded-lg w-full text-right"
                                     value={newSessionData.meetingLink}
                                     onChange={(e) => setNewSessionData({ ...newSessionData, meetingLink: e.target.value })}
+                                    disabled={editingSession?.status === 'completed'}
                                 />
+                                {editingSession?.status === 'completed' && (
+                                    <p className="text-xs text-gray-500 mt-1">لا يمكن تعديل الرابط بعد تحديد الجلسة كمكتملة</p>
+                                )}
                             </div>
 
                             <div className="form-actions">

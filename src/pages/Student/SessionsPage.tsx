@@ -13,18 +13,27 @@ interface SessionsPageProps {
     onNavigate: (tab: string) => void;
 }
 
+type TabKey = 'upcoming' | 'current' | 'past';
+
 const SessionsPage: React.FC<SessionsPageProps> = () => {
     const { sessions, isLoading: sessionsLoading } = useSessions();
-    const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
+    const [activeTab, setActiveTab] = useState<TabKey>('upcoming');
 
-    // Filter sessions
+    const now = new Date();
+
+    // A session moves to "الحالية" the moment its time arrives, and stays there
+    // — even once its nominal duration has elapsed — until the teacher actually
+    // marks it "مكتملة" (or cancels it). Only that explicit confirmation moves
+    // it to "السابقة"; a session is never auto-archived purely by time passing.
+    const isSettled = (status: string) => status === 'ملغاة' || status === 'مكتملة';
+
     const upcomingSessions = sessions.filter(
-        s => new Date(s.scheduled_at).getTime() > new Date().getTime() && s.status !== 'ملغاة'
+        s => !isSettled(s.status) && new Date(s.scheduled_at) > now
     );
-
-    const pastSessions = sessions.filter(
-        s => new Date(s.scheduled_at).getTime() <= new Date().getTime() || s.status === 'مكتملة'
+    const currentSessions = sessions.filter(
+        s => !isSettled(s.status) && new Date(s.scheduled_at) <= now
     );
+    const pastSessions = sessions.filter(s => isSettled(s.status));
 
     const formatDate = (dateStr: string) => {
         const date = new Date(dateStr);
@@ -64,7 +73,42 @@ const SessionsPage: React.FC<SessionsPageProps> = () => {
         return statusMap[status] || { label: status, class: '' };
     };
 
-    const currentSessions = activeTab === 'upcoming' ? upcomingSessions : pastSessions;
+    // A meeting_link only counts as joinable if it's a real absolute http(s) URL —
+    // otherwise window.open() silently opens a broken relative path within the
+    // app itself (landing on the SPA's catch-all redirect), which looks to the
+    // user like the button "does nothing".
+    const isValidMeetingLink = (link?: string | null): boolean => {
+        if (!link) return false;
+        try {
+            const url = new URL(link);
+            return url.protocol === 'http:' || url.protocol === 'https:';
+        } catch {
+            return false;
+        }
+    };
+
+    const TAB_CONFIG: Record<TabKey, { label: string; list: typeof sessions; emptyTitle: string; emptyDescription: string }> = {
+        upcoming: {
+            label: 'القادمة',
+            list: upcomingSessions,
+            emptyTitle: 'لا توجد جلسات قادمة',
+            emptyDescription: 'سيقوم معلمك بجدولة جلساتك — ستظهر هنا بمجرد إضافتها',
+        },
+        current: {
+            label: 'الحالية',
+            list: currentSessions,
+            emptyTitle: 'لا توجد جلسة حالية',
+            emptyDescription: 'تظهر هنا الجلسة بمجرد ما ميعادها ييجي، وتفضل هنا لحد ما معلمك يأكد إنها خلصت',
+        },
+        past: {
+            label: 'السابقة',
+            list: pastSessions,
+            emptyTitle: 'لا توجد جلسات سابقة',
+            emptyDescription: 'ستظهر هنا جلساتك بعد ما معلمك يأكد إنها مكتملة',
+        },
+    };
+
+    const activeList = TAB_CONFIG[activeTab].list;
 
     if (sessionsLoading) {
         return (
@@ -87,27 +131,26 @@ const SessionsPage: React.FC<SessionsPageProps> = () => {
 
             {/* Tabs */}
             <div className="tabs sessions-tabs">
-                <button
-                    className={`tab ${activeTab === 'upcoming' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('upcoming')}
-                >
-                    القادمة ({upcomingSessions.length})
-                </button>
-                <button
-                    className={`tab ${activeTab === 'past' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('past')}
-                >
-                    السابقة ({pastSessions.length})
-                </button>
+                {(Object.keys(TAB_CONFIG) as TabKey[]).map((key) => (
+                    <button
+                        key={key}
+                        className={`tab ${activeTab === key ? 'active' : ''}`}
+                        onClick={() => setActiveTab(key)}
+                    >
+                        {TAB_CONFIG[key].label} ({TAB_CONFIG[key].list.length})
+                    </button>
+                ))}
             </div>
 
             {/* Sessions List */}
             <div className="sessions-list">
-                {currentSessions.length > 0 ? (
-                    currentSessions.map(session => {
+                {activeList.length > 0 ? (
+                    activeList.map(session => {
                         const statusBadge = getStatusBadge(session.status);
-                        const isUpcoming = new Date(session.scheduled_at).getTime() > new Date().getTime();
-                        const canJoin = isUpcoming && session.status === 'مؤكدة';
+                        // Joinable for the whole time the session is "current" — not just
+                        // right at start — so a late student can still get in.
+                        const canJoin = activeTab === 'current' && session.status !== 'قيد المراجعة';
+                        const isAwaitingApproval = activeTab !== 'past' && session.status === 'قيد المراجعة';
 
                         return (
                             <div key={session.id} className="session-card card">
@@ -143,20 +186,20 @@ const SessionsPage: React.FC<SessionsPageProps> = () => {
                                 <div className="session-card-footer">
                                     {canJoin ? (
                                         <button
-                                            className={`btn w-full ${session.meeting_link ? 'btn-primary' : 'btn-disabled opacity-50 cursor-not-allowed'}`}
+                                            className={`btn w-full ${isValidMeetingLink(session.meeting_link) ? 'btn-primary' : 'btn-disabled opacity-50 cursor-not-allowed'}`}
                                             onClick={() => {
-                                                if (session.meeting_link) {
-                                                    window.open(session.meeting_link, '_blank');
+                                                if (isValidMeetingLink(session.meeting_link)) {
+                                                    window.open(session.meeting_link as string, '_blank', 'noopener,noreferrer');
                                                 } else {
-                                                    alert('لم يتم إضافة رابط للجلسة بعد من قبل المعلم');
+                                                    alert('لم يتم إضافة رابط صحيح للجلسة بعد من قبل المعلم');
                                                 }
                                             }}
-                                            disabled={!session.meeting_link}
+                                            disabled={!isValidMeetingLink(session.meeting_link)}
                                         >
                                             <Video size={18} />
                                             <span>انضم للجلسة</span>
                                         </button>
-                                    ) : isUpcoming && (session.status === 'قيد المراجعة') ? (
+                                    ) : isAwaitingApproval ? (
                                         <div className="session-pending-actions w-full">
                                             <div className="pending-status">
                                                 <Loader size={16} className="animate-spin" />
@@ -171,15 +214,8 @@ const SessionsPage: React.FC<SessionsPageProps> = () => {
                 ) : (
                     <div className="empty-state">
                         <Calendar size={48} className="empty-state-icon" />
-                        <h3 className="empty-state-title">
-                            {activeTab === 'upcoming' ? 'لا توجد جلسات قادمة' : 'لا توجد جلسات سابقة'}
-                        </h3>
-                        <p className="empty-state-description">
-                            {activeTab === 'upcoming'
-                                ? 'سيقوم معلمك بجدولة جلساتك — ستظهر هنا بمجرد إضافتها'
-                                : 'ستظهر هنا جلساتك المكتملة'
-                            }
-                        </p>
+                        <h3 className="empty-state-title">{TAB_CONFIG[activeTab].emptyTitle}</h3>
+                        <p className="empty-state-description">{TAB_CONFIG[activeTab].emptyDescription}</p>
                     </div>
                 )}
             </div>

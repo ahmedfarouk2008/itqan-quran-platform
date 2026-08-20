@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, ChevronRight, ChevronLeft, Plus, Clock, User, X, ShieldCheck } from 'lucide-react';
+import { Calendar, ChevronRight, ChevronLeft, Plus, Clock, User, X, ShieldCheck, Trash2 } from 'lucide-react';
 import { useAllSessions, useStudents, useTeachers, useSessions } from '../../hooks';
 import '../../styles/pages/teacher-sessions.css';
-import '../../styles/pages/admin.css';
 
 const WEEK_DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
@@ -10,7 +9,7 @@ const AdminCalendarPage: React.FC = () => {
     const { sessions, isLoading: sessionsLoading, refresh } = useAllSessions();
     const { students, isLoading: studentsLoading } = useStudents();
     const { teachers, isLoading: teachersLoading } = useTeachers();
-    const { createSession } = useSessions();
+    const { createSession, deleteSession } = useSessions();
 
     const [viewDate, setViewDate] = useState(new Date());
     const [selectedDate, setSelectedDate] = useState(new Date());
@@ -50,7 +49,9 @@ const AdminCalendarPage: React.FC = () => {
     };
 
     const daySessions = useMemo(
-        () => sessions.filter((s) => new Date(s.scheduled_at).toLocaleDateString('en-CA') === selectedDate.toLocaleDateString('en-CA')),
+        () => sessions
+            .filter((s) => new Date(s.scheduled_at).toLocaleDateString('en-CA') === selectedDate.toLocaleDateString('en-CA'))
+            .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime()),
         [sessions, selectedDate]
     );
 
@@ -117,108 +118,126 @@ const AdminCalendarPage: React.FC = () => {
         refresh();
     };
 
+    const handleDelete = async (id: string) => {
+        if (!window.confirm('هل تريد حذف هذه الجلسة؟')) return;
+        const { error } = await deleteSession(id);
+        if (error) alert('حدث خطأ أثناء حذف الجلسة');
+        else refresh();
+    };
+
     return (
-        <div className="admin-page animate-fadeIn">
-            <header className="page-header">
-                <div>
-                    <h1 className="page-title">
-                        <Calendar size={26} />
+        <div className="teacher-sessions-page animate-fadeIn">
+            <div className="page-header">
+                <div className="header-content">
+                    <h1>
+                        <Calendar size={28} />
                         تقويم الحجوزات
                     </h1>
-                    <p className="page-subtitle">كل المواعيد المحجوزة للطلاب والمعلمين — ويمكنك حجز موعد جديد مباشرة</p>
+                    <p>كل المواعيد المحجوزة للطلاب والمعلمين — احجز موعدًا جديدًا مباشرة</p>
                 </div>
-                <button className="btn btn-primary" onClick={() => openAddModal()}>
-                    <Plus size={18} />
+                <button className="add-session-btn" onClick={() => openAddModal()}>
+                    <Plus size={20} />
                     حجز موعد جديد
                 </button>
-            </header>
+            </div>
 
             {isLoading ? (
-                <div className="admin-empty-state">جاري التحميل...</div>
+                <div style={{ textAlign: 'center', padding: 'var(--spacing-xl)', color: 'var(--text-secondary)' }}>جاري التحميل...</div>
             ) : (
-                <div className="card">
-                    <div className="calendar-view">
-                        <div className="calendar-header">
-                            <button className="nav-btn" onClick={() => navigateMonth('prev')}>
-                                <ChevronRight size={20} />
-                            </button>
-                            <h2>{viewDate.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })}</h2>
-                            <button className="nav-btn" onClick={() => navigateMonth('next')}>
-                                <ChevronLeft size={20} />
-                            </button>
-                        </div>
+                <div className="calendar-view">
+                    <div className="calendar-header">
+                        <button className="nav-btn" onClick={() => navigateMonth('prev')}>
+                            <ChevronRight size={20} />
+                        </button>
+                        <h2>{viewDate.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })}</h2>
+                        <button className="nav-btn" onClick={() => navigateMonth('next')}>
+                            <ChevronLeft size={20} />
+                        </button>
+                    </div>
 
-                        <div className="calendar-grid">
-                            <div className="calendar-weekdays">
-                                {WEEK_DAYS.map((d) => <div key={d} className="weekday">{d}</div>)}
+                    <div className="calendar-grid">
+                        <div className="calendar-weekdays">
+                            {WEEK_DAYS.map((d) => <div key={d} className="weekday">{d}</div>)}
+                        </div>
+                        <div className="calendar-days">
+                            {calendarCells.map((cell, idx) => {
+                                if (!cell) return <div key={idx} className="calendar-day empty" />;
+                                const dateStr = cell.date.toLocaleDateString('en-CA');
+                                const cellSessions = sessions.filter((s) => new Date(s.scheduled_at).toLocaleDateString('en-CA') === dateStr);
+                                const isToday = dateStr === new Date().toLocaleDateString('en-CA');
+                                const isSelected = dateStr === selectedDate.toLocaleDateString('en-CA');
+                                return (
+                                    <div
+                                        key={idx}
+                                        className={`calendar-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${cellSessions.length > 0 ? 'has-sessions' : ''}`}
+                                        onClick={() => setSelectedDate(cell.date)}
+                                    >
+                                        <span className="day-number">{cell.day}</span>
+                                        {cellSessions.length > 0 && (
+                                            <span className="sessions-count" style={{ fontSize: '0.7rem', color: 'var(--primary-600)', fontWeight: 700 }}>
+                                                {cellSessions.length}
+                                            </span>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="day-sessions">
+                        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: 'var(--spacing-md)' }}>
+                            {selectedDate.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}
+                        </h3>
+                        {daySessions.length === 0 ? (
+                            <div style={{ textAlign: 'center', padding: 'var(--spacing-xl)', color: 'var(--text-secondary)' }}>
+                                <Calendar size={48} style={{ opacity: 0.4, marginBottom: 'var(--spacing-sm)' }} />
+                                <p>لا توجد جلسات في هذا اليوم</p>
+                                <button className="add-session-btn" style={{ margin: '0 auto', marginTop: 'var(--spacing-md)' }} onClick={() => openAddModal(selectedDate)}>
+                                    <Plus size={18} />
+                                    حجز موعد
+                                </button>
                             </div>
-                            <div className="calendar-days">
-                                {calendarCells.map((cell, idx) => {
-                                    if (!cell) return <div key={idx} className="calendar-day empty" />;
-                                    const dateStr = cell.date.toLocaleDateString('en-CA');
-                                    const cellSessions = sessions.filter((s) => new Date(s.scheduled_at).toLocaleDateString('en-CA') === dateStr);
-                                    const isToday = dateStr === new Date().toLocaleDateString('en-CA');
-                                    const isSelected = dateStr === selectedDate.toLocaleDateString('en-CA');
-                                    return (
-                                        <div
-                                            key={idx}
-                                            className={`calendar-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${cellSessions.length > 0 ? 'has-sessions' : ''}`}
-                                            onClick={() => setSelectedDate(cell.date)}
-                                        >
-                                            <span className="day-number">{cell.day}</span>
-                                            {cellSessions.length > 0 && <span className="sessions-count">{cellSessions.length}</span>}
+                        ) : (
+                            <div className="sessions-list">
+                                {daySessions.map((s) => (
+                                    <div key={s.id} className="session-card">
+                                        <div className="session-time">
+                                            <span className="time">{new Date(s.scheduled_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span>
+                                            <span className="duration text-xs text-gray-500">{s.duration} دقيقة</span>
                                         </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
 
-                        <div className="day-sessions">
-                            <h3>{selectedDate.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-                            {daySessions.length === 0 ? (
-                                <div className="no-sessions">
-                                    <Calendar size={48} />
-                                    <p>لا توجد جلسات في هذا اليوم</p>
-                                    <button className="add-btn" onClick={() => openAddModal(selectedDate)}>
-                                        <Plus size={18} />
-                                        حجز موعد
-                                    </button>
-                                </div>
-                            ) : (
-                                <div className="admin-table-wrapper">
-                                    <table className="admin-table">
-                                        <thead>
-                                            <tr>
-                                                <th>الوقت</th>
-                                                <th>الطالب</th>
-                                                <th>المعلم</th>
-                                                <th>الحالة</th>
-                                                <th></th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {daySessions
-                                                .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime())
-                                                .map((s) => (
-                                                    <tr key={s.id}>
-                                                        <td>{new Date(s.scheduled_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</td>
-                                                        <td>{studentNameById.get(s.student_id) || '—'}</td>
-                                                        <td>{teacherNameById.get(s.teacher_id) || '—'}</td>
-                                                        <td><span className="badge badge-confirmed">{s.status}</span></td>
-                                                        <td>
-                                                            {s.booked_by === 'admin' && (
-                                                                <span className="badge" title="تم حجزه بمعرفة الأدمن">
-                                                                    <ShieldCheck size={14} /> بمعرفة الأدمن
-                                                                </span>
-                                                            )}
-                                                        </td>
-                                                    </tr>
-                                                ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-                        </div>
+                                        <div className="session-info">
+                                            <div className="student-info-group">
+                                                <div className="student-avatar">
+                                                    {(studentNameById.get(s.student_id) || '؟').charAt(0)}
+                                                </div>
+                                                <div className="session-details">
+                                                    <span className="student-name text-sm font-bold block">{studentNameById.get(s.student_id) || '—'}</span>
+                                                    <span className="surah text-xs text-gray-500 block">
+                                                        <User size={12} style={{ display: 'inline', verticalAlign: 'middle' }} /> {teacherNameById.get(s.teacher_id) || '—'}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="session-badges">
+                                                <span className="status-badge scheduled">{s.status}</span>
+                                                {s.booked_by === 'admin' && (
+                                                    <span className="status-badge in-progress" title="تم حجزه بمعرفة الأدمن">
+                                                        <ShieldCheck size={12} style={{ display: 'inline', verticalAlign: 'middle' }} /> بمعرفة الأدمن
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="session-actions">
+                                            <button className="action-btn danger" onClick={() => handleDelete(s.id)}>
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -278,7 +297,7 @@ const AdminCalendarPage: React.FC = () => {
                                 </div>
                                 <div className="form-actions">
                                     <button type="button" className="cancel-btn" onClick={() => setShowAddModal(false)}>إلغاء</button>
-                                    <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+                                    <button type="submit" className="action-btn primary" disabled={isSubmitting}>
                                         {isSubmitting ? 'جاري الحجز...' : 'تأكيد الحجز'}
                                     </button>
                                 </div>

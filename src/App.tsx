@@ -35,6 +35,7 @@ const AdminDashboard = lazy(() => import('./pages/Admin/AdminDashboard'));
 const AdminTeachersPage = lazy(() => import('./pages/Admin/AdminTeachersPage'));
 const AdminStudentsPage = lazy(() => import('./pages/Admin/AdminStudentsPage'));
 const AdminMonitoringPage = lazy(() => import('./pages/Admin/AdminMonitoringPage'));
+const AdminCalendarPage = lazy(() => import('./pages/Admin/AdminCalendarPage'));
 const AdminProfileSettings = lazy(() => import('./pages/Admin/AdminProfileSettings'));
 
 import AppLayout from './components/Layout/AppLayout';
@@ -62,7 +63,7 @@ const DEFAULT_TAB = 'dashboard';
 const ALLOWED_TABS: Record<string, string[]> = {
     student: ['dashboard', 'sessions', 'learning', 'homework', 'quran', 'settings'],
     teacher: ['dashboard', 'sessions', 'teacher-sessions', 'students', 'teacher-students', 'homework', 'teacher-homework', 'quran', 'settings'],
-    admin: ['dashboard', 'admin-teachers', 'admin-students', 'admin-monitoring', 'quran', 'settings'],
+    admin: ['dashboard', 'admin-teachers', 'admin-students', 'admin-monitoring', 'admin-calendar', 'quran', 'settings'],
 };
 
 const AppContent: React.FC = () => {
@@ -291,6 +292,8 @@ const AppShell: React.FC<AppShellProps> = ({ profile, onLogout }) => {
                 return <AdminStudentsPage />;
             case 'admin-monitoring':
                 return <AdminMonitoringPage />;
+            case 'admin-calendar':
+                return <AdminCalendarPage />;
             case 'quran':
                 return <QuranPage />;
             case 'settings':

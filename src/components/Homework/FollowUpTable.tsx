@@ -53,7 +53,7 @@ const FollowUpTable: React.FC<FollowUpTableProps> = ({
                             <th rowSpan={2} className="col-day">اليوم / التاريخ</th>
                             <th colSpan={4} className="col-group">الحفظ الجديد</th>
                             <th colSpan={4} className="col-group">المراجعة</th>
-                            <th rowSpan={2} className="col-notes">ملاحظات المعلمة</th>
+                            <th rowSpan={2} className="col-notes">ملاحظات المعلم</th>
                             {isTeacher && <th rowSpan={2} className="col-actions">إجراءات</th>}
                         </tr>
                         <tr>

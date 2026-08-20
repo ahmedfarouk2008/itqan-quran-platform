@@ -2,10 +2,10 @@
 import React, { createContext, useContext, useRef, useCallback, useMemo } from 'react';
 import { driver, Driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
-import { studentTourSteps, teacherTourSteps } from '../config/tourSteps';
+import { getStudentTourSteps, getTeacherTourSteps } from '../config/tourSteps';
 
 interface TourContextType {
-    startTour: (role: 'student' | 'teacher', force?: boolean) => void;
+    startTour: (role: 'student' | 'teacher', gender?: 'male' | 'female' | null, force?: boolean) => void;
 }
 
 const TourContext = createContext<TourContextType | undefined>(undefined);
@@ -13,7 +13,7 @@ const TourContext = createContext<TourContextType | undefined>(undefined);
 export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const driverObj = useRef<Driver | null>(null);
 
-    const startTour = useCallback((role: 'student' | 'teacher', force = false) => {
+    const startTour = useCallback((role: 'student' | 'teacher', gender: 'male' | 'female' | null = null, force = false) => {
         const tourKey = `itqan_tour_seen_${role}`;
 
         // Check if already seen
@@ -21,7 +21,7 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
             return;
         }
 
-        const steps = role === 'student' ? studentTourSteps : teacherTourSteps;
+        const steps = role === 'student' ? getStudentTourSteps(gender) : getTeacherTourSteps(gender);
 
         // Initialize driver
         driverObj.current = driver({

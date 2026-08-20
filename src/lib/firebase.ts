@@ -73,6 +73,29 @@ export type Profile = {
     // Milestone badges granted by a teacher/admin (e.g. completing a juz) — only
     // meaningful for role === 'student'.
     awards: Array<{ id: string; title: string; description: string; date: string; granted_by: string }> | null;
+    // Subscription package — only meaningful for role === 'student'. 'plan_8' is
+    // 2 sessions/week (8/month), 'plan_4' is 1 session/week (4/month). `days`/`time`
+    // are the fixed weekly schedule set when the package is assigned.
+    subscription: {
+        plan: 'plan_8' | 'plan_4';
+        days: string[]; // e.g. ['sunday', 'wednesday']
+        time: string; // 'HH:mm'
+        set_by: string;
+        set_at: string;
+    } | null;
+    // A teacher-proposed change to the package above — takes effect only once an
+    // admin approves it (admin edits apply directly without going through this).
+    pending_package_change: {
+        plan: 'plan_8' | 'plan_4';
+        days: string[];
+        time: string;
+        requested_by: string;
+        requested_at: string;
+    } | null;
+    // 'awaiting_renewal' once this month's session quota (from `subscription.plan`)
+    // is used up — cleared only by an admin confirming payment/renewal.
+    subscription_status: 'active' | 'awaiting_renewal' | null;
+    subscription_renewed_at: string | null;
 };
 
 export type Session = {
@@ -87,6 +110,9 @@ export type Session = {
     notes: string | null;
     summary: Record<string, unknown> | null;
     meeting_link?: string | null;
+    // Who scheduled it — surfaced to teacher/student as "تم حجزه بمعرفة الأدمن"
+    // when an admin booked it on their behalf.
+    booked_by?: 'teacher' | 'admin';
 };
 
 export type Homework = {

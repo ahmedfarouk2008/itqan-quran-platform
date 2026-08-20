@@ -120,16 +120,27 @@ export const useSessions = (): UseSessionsReturn => {
             return { error: new Error('User not authenticated') };
         }
 
-        try {
-            const isTeacher = profile.role === 'teacher';
+        // Scheduling is the teacher's (or admin's, on a teacher's behalf) call
+        // only — a student can no longer request a session themselves, so this
+        // guard holds even if some other caller tries to invoke it on a student's
+        // behalf.
+        const isAdmin = profile.role === 'admin';
+        if (profile.role !== 'teacher' && !isAdmin) {
+            return { error: new Error('جدولة الجلسات متاحة للمعلم أو الأدمن فقط') };
+        }
+        if (isAdmin && !data.teacher_id) {
+            return { error: new Error('اختر المعلم المسؤول عن الجلسة') };
+        }
 
+        try {
             const sessionData = {
                 ...data,
-                student_id: isTeacher ? data.student_id : user.uid,
-                teacher_id: isTeacher ? user.uid : data.teacher_id,
+                student_id: data.student_id,
+                teacher_id: isAdmin ? data.teacher_id : user.uid,
                 created_at: new Date().toISOString(),
-                status: isTeacher ? 'مؤكدة' : 'قيد المراجعة', // Auto-confirm if teacher creates it
-                summary: null
+                status: 'مؤكدة',
+                summary: null,
+                booked_by: isAdmin ? 'admin' as const : 'teacher' as const,
             };
 
             // Validate requirements
@@ -139,24 +150,36 @@ export const useSessions = (): UseSessionsReturn => {
 
             await addDoc(collection(db, 'sessions'), sessionData);
 
-            // Create Notification
+            // Create Notification(s)
             try {
-                const message = isTeacher
-                    ? `قام المعلم بجدولة جلسة جديدة معك موعدها ${new Date(data.scheduled_at).toLocaleDateString('ar-EG')}`
-                    : `لديك طلب حجز جلسة جديد، يرجى مراجعته.`;
-
-                const title = isTeacher ? 'تم جدولة جلسة جديدة' : 'طلب حجز جلسة جديد';
+                const dateLabel = new Date(data.scheduled_at).toLocaleDateString('ar-EG');
                 const type = 'session_request';
-                const link = isTeacher ? '/student/sessions' : '/teacher/sessions';
-                const targetUserId = isTeacher ? sessionData.student_id : sessionData.teacher_id;
-
-                await notificationService.createNotification(
-                    targetUserId,
-                    type,
-                    title,
-                    message,
-                    link
-                );
+                if (isAdmin) {
+                    // Both the teacher and the student need to know this was
+                    // scheduled by the admin, not something they arranged themselves.
+                    await notificationService.createNotification(
+                        sessionData.student_id,
+                        type,
+                        'تم جدولة جلسة جديدة',
+                        `قام الأدمن بجدولة جلسة جديدة لك موعدها ${dateLabel}`,
+                        '/student/sessions'
+                    );
+                    await notificationService.createNotification(
+                        sessionData.teacher_id,
+                        type,
+                        'تم جدولة جلسة جديدة',
+                        `قام الأدمن بجدولة جلسة جديدة لك موعدها ${dateLabel}`,
+                        '/teacher/sessions'
+                    );
+                } else {
+                    await notificationService.createNotification(
+                        sessionData.student_id,
+                        type,
+                        'تم جدولة جلسة جديدة',
+                        `قام المعلم بجدولة جلسة جديدة معك موعدها ${dateLabel}`,
+                        '/student/sessions'
+                    );
+                }
             } catch (notifErr) {
                 console.error('Failed to send notification for session:', notifErr);
             }

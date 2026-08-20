@@ -56,6 +56,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                 { id: 'admin-teachers', label: 'المعلمون', icon: GraduationCap },
                 { id: 'admin-students', label: 'الطلاب', icon: Users },
                 { id: 'admin-monitoring', label: 'المتابعة', icon: Activity },
+                { id: 'admin-calendar', label: 'التقويم', icon: Calendar },
                 { id: 'quran', label: 'المصحف', icon: BookMarked },
                 { id: 'settings', label: 'الإعدادات', icon: Settings },
             ];
@@ -101,7 +102,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                     <span>إتقان</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {user.role === 'student' && <NotificationDropdown onNavigate={onTabChange} />}
+                    <NotificationDropdown onNavigate={onTabChange} />
                     <button
                         className="mobile-menu-btn"
                         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -127,7 +128,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                     </div>
                     {/* Only show on desktop sidebar here, mobile header has its own */}
                     <div className="desktop-notification">
-                        {user.role === 'student' && <NotificationDropdown onNavigate={onTabChange} />}
+                        <NotificationDropdown onNavigate={onTabChange} />
                     </div>
                 </div>
 

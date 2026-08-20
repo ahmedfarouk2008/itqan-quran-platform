@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, ChevronRight, ChevronLeft, Award, MessageSquarePlus, Plus, Trash2, BookMarked, AlertCircle, Star } from 'lucide-react';
+import { Calendar, ChevronRight, ChevronLeft, Award, MessageSquarePlus, Plus, Trash2, BookMarked, AlertCircle, Star, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Profile } from '../../lib/firebase';
 import { useAttendance, AttendanceStatus } from '../../hooks/useAttendance';
+import { useStudentSessions } from '../../hooks/useStudentSessions';
 import { toArabicDigits } from '../../utils/arabicDigits';
+import { computeQuotaUsage } from '../../utils/subscriptionQuota';
 import '../../styles/pages/progress-card.css';
 
 const MONTH_NAMES = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -31,12 +33,24 @@ const nextStatus = (current: AttendanceStatus | undefined): AttendanceStatus =>
 interface StudentProgressCardProps {
     student: Profile;
     canManage: boolean;
+    // Only an admin can confirm payment/renewal and dismiss the quota-exceeded
+    // banner — a teacher can see it but not clear it.
+    canRenew?: boolean;
     currentUserName: string;
     onUpdateStudent: (updates: Partial<Profile>) => Promise<{ error: Error | null }>;
 }
 
-const StudentProgressCard: React.FC<StudentProgressCardProps> = ({ student, canManage, currentUserName, onUpdateStudent }) => {
+const StudentProgressCard: React.FC<StudentProgressCardProps> = ({ student, canManage, canRenew, currentUserName, onUpdateStudent }) => {
     const { recordsByDate, markAttendance } = useAttendance(student.id);
+    const { sessions: studentSessions } = useStudentSessions(student.id);
+    const quotaUsage = useMemo(() => computeQuotaUsage(student, studentSessions), [student, studentSessions]);
+    const [isRenewing, setIsRenewing] = useState(false);
+
+    const handleConfirmRenewal = async () => {
+        setIsRenewing(true);
+        await onUpdateStudent({ subscription_status: 'active', subscription_renewed_at: new Date().toISOString() });
+        setIsRenewing(false);
+    };
     const [viewDate, setViewDate] = useState(() => {
         const now = new Date();
         return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -109,6 +123,24 @@ const StudentProgressCard: React.FC<StudentProgressCardProps> = ({ student, canM
 
     return (
         <div className="progress-card-stack">
+            {student.subscription_status === 'awaiting_renewal' && (
+                <div className="quota-banner">
+                    <AlertTriangle size={20} />
+                    <div className="quota-banner-body">
+                        <strong>انتهت جلسات هذا الشهر</strong>
+                        <span>
+                            {quotaUsage ? `تم استخدام ${toArabicDigits(quotaUsage.used)} من ${toArabicDigits(quotaUsage.quota)} جلسة.` : ''} بانتظار تأكيد الدفع والتجديد من الأدمن.
+                        </span>
+                    </div>
+                    {canRenew && (
+                        <button className="btn btn-primary btn-sm" onClick={handleConfirmRenewal} disabled={isRenewing}>
+                            <CheckCircle2 size={16} />
+                            {isRenewing ? 'جاري التأكيد...' : 'تأكيد الدفع والتجديد'}
+                        </button>
+                    )}
+                </div>
+            )}
+
             {/* Attendance calendar */}
             <div className="card progress-section">
                 <div className="progress-section-header">

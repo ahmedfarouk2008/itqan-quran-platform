@@ -2,16 +2,11 @@ import React, { useState } from 'react';
 import {
     Calendar,
     Video,
-    Plus,
     Edit3,
     Clock,
-    X,
-    Loader,
-    User as UserIcon
+    Loader
 } from 'lucide-react';
 import { useSessions } from '../../hooks/useSessions';
-import { useTeachers } from '../../hooks/useTeachers';
-import { useToast } from '../../contexts/ToastContext';
 import '../../styles/pages/sessions.css';
 
 interface SessionsPageProps {
@@ -21,7 +16,6 @@ interface SessionsPageProps {
 const SessionsPage: React.FC<SessionsPageProps> = () => {
     const { sessions, isLoading: sessionsLoading } = useSessions();
     const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
-    const [showBookingModal, setShowBookingModal] = useState(false);
 
     // Filter sessions
     const upcomingSessions = sessions.filter(
@@ -86,7 +80,7 @@ const SessionsPage: React.FC<SessionsPageProps> = () => {
             <header className="page-header">
                 <div className="page-header-content">
                     <h1 className="page-title">الجلسات</h1>
-                    <p className="page-subtitle">إدارة جلساتك التعليمية وحجز مواعيد جديدة</p>
+                    <p className="page-subtitle">جلساتك التعليمية — تُحدَّد مواعيدها من قبل معلمك</p>
                 </div>
 
             </header>
@@ -154,7 +148,7 @@ const SessionsPage: React.FC<SessionsPageProps> = () => {
                                                 if (session.meeting_link) {
                                                     window.open(session.meeting_link, '_blank');
                                                 } else {
-                                                    alert('لم يتم إضافة رابط للجلسة بعد من قبل المعلمة');
+                                                    alert('لم يتم إضافة رابط للجلسة بعد من قبل المعلم');
                                                 }
                                             }}
                                             disabled={!session.meeting_link}
@@ -166,7 +160,7 @@ const SessionsPage: React.FC<SessionsPageProps> = () => {
                                         <div className="session-pending-actions w-full">
                                             <div className="pending-status">
                                                 <Loader size={16} className="animate-spin" />
-                                                <span>بانتظار موافقة المعلمة</span>
+                                                <span>بانتظار موافقة المعلم</span>
                                             </div>
                                         </div>
                                     ) : null}
@@ -182,174 +176,14 @@ const SessionsPage: React.FC<SessionsPageProps> = () => {
                         </h3>
                         <p className="empty-state-description">
                             {activeTab === 'upcoming'
-                                ? 'احجز جلسة جديدة مع معلمتك للبدء'
+                                ? 'سيقوم معلمك بجدولة جلساتك — ستظهر هنا بمجرد إضافتها'
                                 : 'ستظهر هنا جلساتك المكتملة'
                             }
                         </p>
-                        {activeTab === 'upcoming' && (
-                            <button
-                                className="btn btn-primary"
-                                onClick={() => setShowBookingModal(true)}
-                            >
-                                <Plus size={18} />
-                                <span>احجز جلسة الآن</span>
-                            </button>
-                        )}
                     </div>
                 )}
             </div>
-
-            {/* Booking Modal */}
-            {showBookingModal && (
-                <BookingModal onClose={() => setShowBookingModal(false)} />
-            )}
         </div>
-    );
-};
-
-// ==============================================
-// Booking Modal Component
-// ==============================================
-
-interface BookingModalProps {
-    onClose: () => void;
-}
-
-const BookingModal: React.FC<BookingModalProps> = ({ onClose }) => {
-    const { success, error: showError } = useToast();
-    const { createSession } = useSessions();
-    const { teachers, isLoading: teachersLoading } = useTeachers();
-
-    const [date, setDate] = useState('');
-    const [time, setTime] = useState('');
-    const [notes, setNotes] = useState('');
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // Auto-select first teacher or handle if none
-    const teacherId = teachers.length > 0 ? teachers[0].id : 'teacher_placeholder_id'; const handleSubmit = async () => {
-        if (!date || !time || !teacherId) return;
-
-        setIsSubmitting(true);
-        try {
-            // Combine date and time to ISO string
-            const scheduledAt = new Date(`${date}T${time}`).toISOString();
-
-            const { error } = await createSession({
-                teacher_id: teacherId,
-                type: 'حفظ',
-                duration: 30, // Default duration
-                scheduled_at: scheduledAt,
-                notes: notes
-            });
-
-            if (error) throw error;
-
-            success('تم إرسال طلب الحجز للمعلمة بنجاح');
-            onClose();
-        } catch (err) {
-            console.error(err);
-            showError('حدث خطأ أثناء حجز الجلسة');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    const canSubmit = date && time && teacherId && !teachersLoading;
-
-    return (
-        <>
-            <div className="modal-backdrop open" onClick={onClose} />
-            <div className="modal open booking-modal">
-                <div className="modal-header">
-                    <h2>حجز موعد جديد</h2>
-                    <button className="btn btn-ghost btn-icon" onClick={onClose}>
-                        <X size={20} />
-                    </button>
-                </div>
-
-                <div className="modal-body">
-                    <div className="booking-form p-4">
-                        {/* Teacher Info (Optional display since auto-selected) */}
-                        {teachersLoading ? (
-                            <div className="flex justify-center p-4"><Loader className="animate-spin" /></div>
-                        ) : (
-                            <div className="teacher-info mb-6 p-4 bg-gray-50 rounded-lg flex items-center border border-gray-100">
-                                <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-600 ml-3">
-                                    <UserIcon size={20} />
-                                </div>
-                                <div className="flex flex-col">
-                                    <span className="text-xs text-gray-500">ميعاد مع المعلمة</span>
-                                    <span className="font-semibold text-gray-900">
-                                        {teachers.length > 0 ? teachers[0].name : (teacherId === 'teacher_placeholder_id' ? 'المعلمة المشرفة (حساب افتراضي)' : 'المعلمة المشرفة')}
-                                    </span>
-                                </div>
-                            </div>
-                        )}
-
-                        <div className="grid grid-cols-2 gap-4 mb-4">
-                            <div className="form-group">
-                                <label className="block mb-2 text-sm font-medium text-gray-700">تاريخ الجلسة</label>
-                                <input
-                                    type="date"
-                                    className="form-input w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                                    value={date}
-                                    onChange={(e) => setDate(e.target.value)}
-                                    min={new Date().toISOString().split('T')[0]}
-                                    required
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label className="block mb-2 text-sm font-medium text-gray-700">وقت الجلسة</label>
-                                <input
-                                    type="time"
-                                    className="form-input w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                                    value={time}
-                                    onChange={(e) => setTime(e.target.value)}
-                                    required
-                                />
-                                {false && <p className="text-gray-500 text-xs mt-1">جاري التحقق من المواعيد...</p>}
-                            </div>
-                        </div>
-
-                        <div className="form-group mb-4">
-                            <label className="block mb-2 text-sm font-medium text-gray-700">ملاحظات (اختياري)</label>
-                            <textarea
-                                className="form-input w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                                rows={4}
-                                value={notes}
-                                onChange={(e) => setNotes(e.target.value)}
-                                placeholder="مثال: مراجعة سورة الملك..."
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                <div className="modal-footer flexjustify-end gap-2 p-4 border-t">
-                    <button
-                        className="btn btn-secondary px-4 py-2 rounded-lg"
-                        onClick={onClose}
-                        disabled={isSubmitting}
-                    >
-                        إلغاء
-                    </button>
-                    <button
-                        className="btn btn-primary px-6 py-2 rounded-lg flex items-center gap-2"
-                        onClick={handleSubmit}
-                        disabled={!canSubmit || isSubmitting}
-                    >
-                        {isSubmitting ? (
-                            <>
-                                <Loader size={18} className="animate-spin" />
-                                <span>جاري الحجز...</span>
-                            </>
-                        ) : (
-                            <span>تأكيد الحجز</span>
-                        )}
-                    </button>
-                </div>
-            </div>
-        </>
     );
 };
 

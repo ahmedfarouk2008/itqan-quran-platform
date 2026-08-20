@@ -10,11 +10,13 @@ import {
     Eye,
     Save,
     Trash2, // Import Trash2 icon
+    Package,
 } from 'lucide-react';
 import { useStudents, useSessions } from '../../hooks'; // Import useSessions
 import { useToast } from '../../contexts/ToastContext'; // Import useToast
 import { useAuth } from '../../contexts/AuthContext';
 import StudentProgressCard from '../Shared/StudentProgressCard';
+import { PLAN_LABELS, WEEK_DAY_OPTIONS, dayLabels } from '../../utils/subscriptionQuota';
 // UserLevel import removed
 import '../../styles/pages/teacher-students.css';
 
@@ -54,6 +56,8 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
     const [searchQuery, setSearchQuery] = useState('');
     const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all');
     const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+    const [isProposingPackage, setIsProposingPackage] = useState(false);
+    const [packageForm, setPackageForm] = useState<{ plan: 'plan_8' | 'plan_4'; days: string[]; time: string }>({ plan: 'plan_4', days: [], time: '' });
 
     // Map Firebase profiles to local Student interface
     const students: Student[] = useMemo(() => {
@@ -166,6 +170,45 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
         success('تم حفظ التغييرات بنجاح');
         // Close modal after save
         setSelectedStudentId(null);
+    };
+
+    const openProposePackage = () => {
+        setPackageForm({
+            plan: selectedProfile?.subscription?.plan || 'plan_4',
+            days: selectedProfile?.subscription?.days || [],
+            time: selectedProfile?.subscription?.time || '',
+        });
+        setIsProposingPackage(true);
+    };
+
+    const togglePackageDay = (day: string) => {
+        setPackageForm((prev) => ({
+            ...prev,
+            days: prev.days.includes(day) ? prev.days.filter((d) => d !== day) : [...prev.days, day],
+        }));
+    };
+
+    const handleProposePackage = async () => {
+        if (!selectedProfile || packageForm.days.length === 0 || !packageForm.time) {
+            showError('اختر الأيام والوقت');
+            return;
+        }
+
+        const { error } = await updateStudent(selectedProfile.id, {
+            pending_package_change: {
+                plan: packageForm.plan,
+                days: packageForm.days,
+                time: packageForm.time,
+                requested_by: authProfile?.name || 'المعلم',
+                requested_at: new Date().toISOString(),
+            },
+        });
+
+        if (error) showError('حدث خطأ أثناء إرسال طلب التعديل');
+        else {
+            success('تم إرسال طلب التعديل للأدمن للموافقة');
+            setIsProposingPackage(false);
+        }
     };
 
     return (
@@ -420,6 +463,71 @@ const TeacherStudentsPage: React.FC<TeacherStudentsPageProps> = ({ onNavigate })
                                 </div>
                             </div>
                         </div>
+
+                        {selectedProfile && (
+                            <div className="detail-section">
+                                <h3>الباقة</h3>
+                                <div className="text-sm bg-gray-50 p-3 rounded mb-2">
+                                    {selectedProfile.subscription ? (
+                                        <>
+                                            <p style={{ margin: 0, fontWeight: 700 }}>{PLAN_LABELS[selectedProfile.subscription.plan]}</p>
+                                            <p style={{ margin: '4px 0 0' }}>{dayLabels(selectedProfile.subscription.days)} — الساعة {selectedProfile.subscription.time}</p>
+                                        </>
+                                    ) : (
+                                        <p style={{ margin: 0 }}>لا توجد باقة مُعيَّنة بعد — الأدمن هو من يعيّنها</p>
+                                    )}
+                                    {selectedProfile.pending_package_change && (
+                                        <p style={{ margin: '8px 0 0', color: '#92400e' }}>
+                                            يوجد طلب تعديل معلّق بانتظار موافقة الأدمن
+                                        </p>
+                                    )}
+                                </div>
+
+                                {!isProposingPackage ? (
+                                    <button className="btn btn-sm btn-outline" onClick={openProposePackage} disabled={!!selectedProfile.pending_package_change}>
+                                        <Package size={14} /> اقتراح تعديل على الباقة
+                                    </button>
+                                ) : (
+                                    <div className="progress-inline-form" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <select
+                                            className="form-input w-full p-2 border rounded"
+                                            value={packageForm.plan}
+                                            onChange={(e) => setPackageForm({ ...packageForm, plan: e.target.value as 'plan_8' | 'plan_4' })}
+                                        >
+                                            <option value="plan_4">{PLAN_LABELS.plan_4}</option>
+                                            <option value="plan_8">{PLAN_LABELS.plan_8}</option>
+                                        </select>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                                            {WEEK_DAY_OPTIONS.map((opt) => (
+                                                <button
+                                                    key={opt.value}
+                                                    type="button"
+                                                    className="form-input"
+                                                    style={{
+                                                        cursor: 'pointer',
+                                                        borderColor: packageForm.days.includes(opt.value) ? '#10b981' : undefined,
+                                                        fontWeight: packageForm.days.includes(opt.value) ? 700 : 400,
+                                                    }}
+                                                    onClick={() => togglePackageDay(opt.value)}
+                                                >
+                                                    {opt.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <input
+                                            type="time"
+                                            className="form-input w-full p-2 border rounded"
+                                            value={packageForm.time}
+                                            onChange={(e) => setPackageForm({ ...packageForm, time: e.target.value })}
+                                        />
+                                        <div style={{ display: 'flex', gap: '8px' }}>
+                                            <button className="btn btn-sm btn-outline" onClick={() => setIsProposingPackage(false)}>إلغاء</button>
+                                            <button className="btn btn-primary btn-sm" onClick={handleProposePackage}>إرسال الطلب</button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         {selectedProfile && (
                             <div className="detail-section">

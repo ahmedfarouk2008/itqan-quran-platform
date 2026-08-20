@@ -37,7 +37,7 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavigate })
 
     // Start tour on mount
     React.useEffect(() => {
-        startTour('student');
+        startTour('student', user.gender);
     }, []);
 
     const isLoading = sessionsLoading || teachersLoading || recordsLoading;
@@ -59,7 +59,7 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavigate })
 
         return {
             ...session,
-            teacherName: teacher ? teacher.name : 'المعلمة'
+            teacherName: teacher ? teacher.name : 'المعلم'
         };
     }, [upcomingSessions, teachers]);
 
@@ -211,7 +211,7 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavigate })
                         <div className="card-icon card-icon-note">
                             <AlertCircle size={20} />
                         </div>
-                        <h3 className="card-title">ملاحظة المعلمة</h3>
+                        <h3 className="card-title">ملاحظة المعلم</h3>
                     </div>
 
                     <div className="card-content">

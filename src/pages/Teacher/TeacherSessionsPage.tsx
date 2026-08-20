@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
     Calendar,
     Clock,
@@ -45,8 +46,20 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
     const { students } = useStudents();
 
 
+    // Deep-linking support: arriving from "تفاصيل"/"عرض الكل" elsewhere in the app
+    // (e.g. the dashboard's today-list) passes ?date=YYYY-MM-DD so the calendar
+    // opens on that session's actual day instead of always defaulting to today.
+    const [searchParams] = useSearchParams();
+
     const [activeTab, setActiveTab] = useState<'calendar' | 'list'>('calendar');
-    const [selectedDate, setSelectedDate] = useState(new Date());
+    const [selectedDate, setSelectedDate] = useState(() => {
+        const dateParam = searchParams.get('date');
+        if (dateParam) {
+            const parsed = new Date(`${dateParam}T00:00:00`);
+            if (!isNaN(parsed.getTime())) return parsed;
+        }
+        return new Date();
+    });
     const [showAddModal, setShowAddModal] = useState(false);
     const [filterStatus, setFilterStatus] = useState<'all' | 'scheduled' | 'completed' | 'cancelled' | 'pending'>('all');
     const [isSubmitting, setIsSubmitting] = useState(false);

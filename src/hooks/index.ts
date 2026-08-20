@@ -5,6 +5,8 @@
 export { useSessions } from './useSessions';
 export { useAllSessions } from './useAllSessions';
 export { useAttendance } from './useAttendance';
+export { useQuotaWatcher } from './useQuotaWatcher';
+export { useStudentSessions } from './useStudentSessions';
 export { useHomework } from './useHomework';
 export { useMessages } from './useMessages';
 export { useTeachers } from './useTeachers';

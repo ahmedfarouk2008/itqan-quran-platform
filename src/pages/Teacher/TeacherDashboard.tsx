@@ -31,7 +31,7 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }) => {
 
     // Start tour on mount
     React.useEffect(() => {
-        startTour('teacher');
+        startTour('teacher', profile?.gender);
     }, []);
 
     // Compute real dashboard stats from Firebase data
@@ -152,6 +152,7 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }) => {
                 type: session.type,
                 surah: session.notes || 'غير محدد',
                 isNext: false, // Only relevant for future sessions logic if needed
+                dateKey: new Date(session.scheduled_at).toLocaleDateString('en-CA'), // YYYY-MM-DD
             };
         });
     }, [selectedDate, sessions, students]);
@@ -172,7 +173,7 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }) => {
             {/* Header */}
             <header className="dashboard-header" id="tour-teacher-welcome">
                 <div className="header-welcome">
-                    <h1 style={{ color: 'white' }}>مرحباً، {profile?.name || 'يا معلمة'} 👋</h1>
+                    <h1 style={{ color: 'white' }}>مرحباً، {profile?.name || (profile?.gender === 'female' ? 'يا معلمة' : 'يا معلم')} 👋</h1>
                     <p style={{ color: 'white' }}>لديك {dashboardStats.todaySessions} جلسات اليوم</p>
                 </div>
                 <div className="header-date">
@@ -261,7 +262,10 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }) => {
                             <Clock size={20} />
                             جلسات {selectedDate.getDate() === new Date().getDate() ? 'اليوم' : selectedDate.toLocaleDateString('ar-EG', { weekday: 'long' })}
                         </h2>
-                        <button className="view-all-btn" onClick={() => onNavigate('teacher-sessions')}>
+                        <button
+                            className="view-all-btn"
+                            onClick={() => onNavigate(`teacher-sessions?date=${selectedDate.toLocaleDateString('en-CA')}`)}
+                        >
                             عرض الكل
                             <ChevronLeft size={16} />
                         </button>
@@ -297,7 +301,7 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }) => {
                                     <span className="duration" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{session.duration} دقيقة</span>
                                 </div>
 
-                                <button className="start-session-btn" onClick={() => onNavigate('teacher-sessions')} style={{
+                                <button className="start-session-btn" onClick={() => onNavigate(`teacher-sessions?date=${session.dateKey}`)} style={{
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '6px',

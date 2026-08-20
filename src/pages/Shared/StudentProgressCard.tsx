@@ -5,6 +5,9 @@ import { useAttendance, AttendanceStatus } from '../../hooks/useAttendance';
 import { useStudentSessions } from '../../hooks/useStudentSessions';
 import { toArabicDigits } from '../../utils/arabicDigits';
 import { computeQuotaUsage } from '../../utils/subscriptionQuota';
+// JS Date.getDay(): 0=Sunday..6=Saturday — matches WEEK_DAY_OPTIONS' value order
+// exactly (used elsewhere for the subscription's fixed weekly schedule).
+const WEEKDAY_VALUE_BY_JS_DAY = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 import '../../styles/pages/progress-card.css';
 
 const MONTH_NAMES = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -26,9 +29,13 @@ const timeAgo = (iso: string): string => {
     return `منذ ${toArabicDigits(months)} أشهر`;
 };
 
-const STATUS_CYCLE: AttendanceStatus[] = ['present', 'late', 'absent'];
-const nextStatus = (current: AttendanceStatus | undefined): AttendanceStatus =>
-    current ? STATUS_CYCLE[(STATUS_CYCLE.indexOf(current) + 1) % STATUS_CYCLE.length] : 'present';
+// 4th click clears the day back to unmarked (null) — an explicit undo for a
+// mis-click, rather than being stuck cycling through the three statuses forever.
+const STATUS_CYCLE: Array<AttendanceStatus | null> = ['present', 'late', 'absent', null];
+const nextStatus = (current: AttendanceStatus | undefined): AttendanceStatus | null => {
+    const currentIndex = current ? STATUS_CYCLE.indexOf(current) : -1;
+    return STATUS_CYCLE[(currentIndex + 1) % STATUS_CYCLE.length];
+};
 
 interface StudentProgressCardProps {
     student: Profile;
@@ -41,7 +48,7 @@ interface StudentProgressCardProps {
 }
 
 const StudentProgressCard: React.FC<StudentProgressCardProps> = ({ student, canManage, canRenew, currentUserName, onUpdateStudent }) => {
-    const { recordsByDate, markAttendance } = useAttendance(student.id);
+    const { recordsByDate, markAttendance, clearAttendance } = useAttendance(student.id);
     const { sessions: studentSessions } = useStudentSessions(student.id);
     const quotaUsage = useMemo(() => computeQuotaUsage(student, studentSessions), [student, studentSessions]);
     const [isRenewing, setIsRenewing] = useState(false);
@@ -81,10 +88,26 @@ const StudentProgressCard: React.FC<StudentProgressCardProps> = ({ student, canM
 
     const changeMonth = (delta: number) => setViewDate(new Date(year, month + delta, 1));
 
+    // Only the student's fixed package days make sense to mark attendance on —
+    // if no package is assigned yet, fall back to allowing any day rather than
+    // locking the whole calendar out before a package exists.
+    const isPackageDay = (key: string): boolean => {
+        if (!student.subscription) return true;
+        const jsDay = new Date(`${key}T00:00:00`).getDay();
+        return student.subscription.days.includes(WEEKDAY_VALUE_BY_JS_DAY[jsDay]);
+    };
+
     const handleDayClick = (key: string) => {
         if (!canManage) return;
         if (key > todayKey) return; // no attendance for future days
-        markAttendance(key, nextStatus(recordsByDate[key]));
+        if (!isPackageDay(key)) return; // not one of the student's scheduled days
+
+        const next = nextStatus(recordsByDate[key]);
+        if (next === null) {
+            clearAttendance(key);
+        } else {
+            markAttendance(key, next);
+        }
     };
 
     const awards = student.awards || [];
@@ -159,14 +182,16 @@ const StudentProgressCard: React.FC<StudentProgressCardProps> = ({ student, canM
                         if (!cell) return <span key={idx} className="attendance-cell attendance-empty" />;
                         const status = recordsByDate[cell.key];
                         const isFuture = cell.key > todayKey;
+                        const isAllowed = isPackageDay(cell.key);
+                        const isClickable = canManage && !isFuture && isAllowed;
                         return (
                             <button
                                 key={cell.key}
                                 type="button"
-                                className={`attendance-cell attendance-${status || 'none'} ${canManage && !isFuture ? 'clickable' : ''}`}
+                                className={`attendance-cell attendance-${status || 'none'} ${isClickable ? 'clickable' : ''} ${!isAllowed ? 'attendance-not-scheduled' : ''}`}
                                 onClick={() => handleDayClick(cell.key)}
-                                disabled={!canManage || isFuture}
-                                title={cell.key}
+                                disabled={!isClickable}
+                                title={isAllowed ? cell.key : 'ليس من أيام باقة الطالب'}
                             >
                                 {toArabicDigits(cell.day)}
                             </button>

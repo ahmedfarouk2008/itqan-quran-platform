@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '../lib/firebase';
-import { collection, query, where, limit, getDocs, doc, setDoc } from 'firebase/firestore';
+import { collection, query, where, limit, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 
 const ATTENDANCE_QUERY_LIMIT = 400;
@@ -24,6 +24,9 @@ interface UseAttendanceReturn {
     isLoading: boolean;
     error: Error | null;
     markAttendance: (date: string, status: AttendanceStatus) => Promise<{ error: Error | null }>;
+    // Removes any record for that day entirely — used when a teacher clicks
+    // through the present/late/absent cycle a 4th time to undo a mis-click.
+    clearAttendance: (date: string) => Promise<{ error: Error | null }>;
     refresh: () => Promise<void>;
 }
 
@@ -101,11 +104,33 @@ export const useAttendance = (studentId: string | null): UseAttendanceReturn => 
         }
     };
 
+    const clearAttendance = async (date: string): Promise<{ error: Error | null }> => {
+        if (!studentId) {
+            return { error: new Error('Missing student') };
+        }
+
+        const previous = { ...recordsByDate };
+        setRecordsByDate((prev) => {
+            const next = { ...prev };
+            delete next[date];
+            return next;
+        });
+
+        try {
+            await deleteDoc(doc(db, 'attendance_records', attendanceDocId(studentId, date)));
+            return { error: null };
+        } catch (err) {
+            setRecordsByDate(previous);
+            return { error: err as Error };
+        }
+    };
+
     return {
         recordsByDate,
         isLoading,
         error,
         markAttendance,
+        clearAttendance,
         refresh: fetchRecords,
     };
 };

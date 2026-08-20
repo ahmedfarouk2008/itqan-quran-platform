@@ -93,6 +93,14 @@
     color: var(--color-neutral-400);
 }
 
+/* Days that aren't part of the student's fixed package schedule — visually
+   flat so it's obvious they're not meant to be marked. */
+.attendance-not-scheduled {
+    background: transparent;
+    color: var(--color-neutral-200);
+    cursor: not-allowed;
+}
+
 .attendance-present {
     background: #2f6f4f;
 }

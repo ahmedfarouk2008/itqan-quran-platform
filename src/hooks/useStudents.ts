@@ -4,6 +4,7 @@ import { collection, query, where, limit, getDocs, updateDoc, deleteDoc, doc } f
 
 const STUDENTS_QUERY_LIMIT = 300;
 import { useAuth } from '../contexts/AuthContext';
+import { removeAccountLookups } from '../services/accountLookup';
 
 // ==============================================
 // Students Hook - جلب طلاب المعلمة
@@ -105,6 +106,7 @@ export const useStudents = (): UseStudentsReturn => {
             // 2. Perform deletion
             const studentRef = doc(db, 'users', studentId);
             await deleteDoc(studentRef);
+            await removeAccountLookups(previousStudents.find((s) => s.id === studentId));
             return { error: null };
         } catch (err) {
             // 3. Rollback

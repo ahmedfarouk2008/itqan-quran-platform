@@ -32,12 +32,24 @@ export const computeQuotaUsage = (student: Profile, sessions: Session[], now: Da
     if (!student.subscription) return null;
     const quota = PLAN_QUOTAS[student.subscription.plan];
 
-    const used = sessions.filter((s) => {
-        if (s.student_id !== student.id) return false;
-        const d = new Date(s.scheduled_at);
-        if (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) return false;
-        return s.status === 'مكتملة' || (s.status === 'مؤكدة' && d < now);
-    }).length;
+    const usedDates = sessions
+        .filter((s) => {
+            if (s.student_id !== student.id) return false;
+            const d = new Date(s.scheduled_at);
+            if (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) return false;
+            return s.status === 'مكتملة' || (s.status === 'مؤكدة' && d < now);
+        })
+        .map((s) => new Date(s.scheduled_at));
+
+    // A renewal confirmed after this month's quota ran out starts a fresh count.
+    // If the quota hadn't run out by then, the renewal was a late confirmation
+    // for a previous month, so this month's earlier sessions still count.
+    let used = usedDates.length;
+    if (student.subscription_renewed_at) {
+        const renewedAt = new Date(student.subscription_renewed_at);
+        const usedSinceRenewal = usedDates.filter((d) => d > renewedAt).length;
+        if (used - usedSinceRenewal >= quota) used = usedSinceRenewal;
+    }
 
     return { quota, used, exceeded: used >= quota };
 };

@@ -9,7 +9,7 @@ import {
     AlertCircle,
     Loader2
 } from 'lucide-react';
-import { useSessions, useTeachers } from '../../hooks';
+import { useSessions, useTeacherName } from '../../hooks';
 import { useFollowUpRecords } from '../../hooks/useFollowUpRecords';
 import '../../styles/pages/student-dashboard.css';
 
@@ -31,7 +31,7 @@ interface StudentDashboardProps {
 
 const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavigate }) => {
     const { upcomingSessions, isLoading: sessionsLoading } = useSessions();
-    const { teachers, isLoading: teachersLoading } = useTeachers();
+    const nextTeacherName = useTeacherName(upcomingSessions[0]?.teacher_id);
     const { records: followUpRecords, isLoading: recordsLoading } = useFollowUpRecords(user.id);
     const { startTour } = useTour();
 
@@ -40,7 +40,7 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavigate })
         startTour('student', user.gender);
     }, []);
 
-    const isLoading = sessionsLoading || teachersLoading || recordsLoading;
+    const isLoading = sessionsLoading || recordsLoading;
 
     // Get latest teacher note
     const latestNote = useMemo(() => {
@@ -54,14 +54,12 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavigate })
     const nextSession = useMemo(() => {
         if (!upcomingSessions || upcomingSessions.length === 0) return null;
         const session = upcomingSessions[0]; // Assuming sorted by date in hook
-        // Find teacher
-        const teacher = teachers.find(t => t.id === session.teacher_id);
 
         return {
             ...session,
-            teacherName: teacher ? teacher.name : 'المعلم'
+            teacherName: nextTeacherName || 'المعلم'
         };
-    }, [upcomingSessions, teachers]);
+    }, [upcomingSessions, nextTeacherName]);
 
     const formatSessionTime = (date: string) => {
         const d = new Date(date);

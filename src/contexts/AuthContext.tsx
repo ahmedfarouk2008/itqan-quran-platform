@@ -68,8 +68,16 @@ const emailForPhone = async (phone: string): Promise<string | null> => {
 };
 
 // Keep the phone_lookup mapping in sync with a profile's phone field.
+// A phone can be shared (e.g. siblings registered with a parent's number), but
+// only one account can log in with it: firestore.rules keeps the entry with
+// whoever registered it first, and the others sign in with their username.
 const setPhoneLookup = async (phone: string, email: string): Promise<void> => {
-    await setDoc(doc(db, 'phone_lookup', phone.trim()), { email });
+    try {
+        await setDoc(doc(db, 'phone_lookup', phone.trim()), { email });
+    } catch (err: any) {
+        if (err?.code !== 'permission-denied') throw err;
+        console.warn('Phone number is already linked to another account');
+    }
 };
 
 const deletePhoneLookup = async (phone: string): Promise<void> => {
@@ -95,6 +103,13 @@ const emailForUsername = async (username: string): Promise<string> => {
 
 const setUsernameLookup = async (username: string, email: string): Promise<void> => {
     await setDoc(doc(db, 'username_lookup', username.trim().toLowerCase()), { email });
+};
+
+// Checked before creating an account: a username registered with a real recovery
+// email isn't caught by Firebase Auth's own duplicate-email check.
+const isUsernameTaken = async (username: string): Promise<boolean> => {
+    const snap = await getDoc(doc(db, 'username_lookup', username.trim().toLowerCase()));
+    return snap.exists();
 };
 
 // An account's real Firebase Auth email is only "usable" for password-reset
@@ -174,10 +189,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 if (userProfile && firebaseUser.email && firebaseUser.email !== userProfile.email) {
                     const newEmail = firebaseUser.email;
                     try {
-                        await updateDoc(doc(db, 'users', firebaseUser.uid), { email: newEmail });
+                        // firestore.rules compares against the email in the ID token,
+                        // and recognises the old lookup entries by the profile's
+                        // previous email — so refresh first, and update the profile last.
+                        await firebaseUser.getIdToken(true);
                         if (userProfile.username) {
                             await setUsernameLookup(userProfile.username, newEmail);
                         }
+                        if (userProfile.phone) {
+                            await setPhoneLookup(userProfile.phone, newEmail);
+                        }
+                        await updateDoc(doc(db, 'users', firebaseUser.uid), { email: newEmail });
                         userProfile = { ...userProfile, email: newEmail };
                     } catch (syncErr) {
                         console.error('Error syncing confirmed recovery email:', syncErr);
@@ -213,6 +235,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const signUp = async (data: SignUpData): Promise<{ error: Error | null }> => {
         try {
             setIsLoading(true);
+
+            if (await isUsernameTaken(data.username)) {
+                return { error: new Error('اسم المستخدم مستخدم بالفعل') };
+            }
 
             // Use the real recovery email (if provided) as the account's actual
             // Firebase Auth email so password-reset links can be delivered later;
@@ -422,6 +448,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const secondaryAuth = getSecondaryAuth();
 
         try {
+            if (await isUsernameTaken(data.username)) {
+                return { error: new Error('اسم المستخدم مستخدم بالفعل') };
+            }
+
             const internalEmail = data.recoveryEmail?.trim().toLowerCase() || usernameToEmail(data.username);
 
             const userCredential = await createUserWithEmailAndPassword(secondaryAuth, internalEmail, data.password);

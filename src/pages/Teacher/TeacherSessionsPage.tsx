@@ -27,6 +27,7 @@ interface TeacherSessionsPageProps {
 
 interface Session {
     id: string;
+    studentId: string;
     studentName: string;
     studentAvatar: string | null;
     date: string;
@@ -140,13 +141,14 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
     };
 
     const handleEditClick = (session: Session) => {
-        const student = students.find(s => s.name === session.studentName);
         setNewSessionData({
-            studentId: student ? student.id : '',
+            studentId: session.studentId,
             date: session.date,
-            time: session.time,
+            // <input type="time"> only accepts 24h "HH:mm" with Latin digits, unlike
+            // session.time, which is formatted in Arabic for display.
+            time: new Date(session.scheduledAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
             type: session.type === 'مراجعة' ? 'حفظ' : session.type, // Map 'review' back if needed or handle types strictly
-            content: session.surah,
+            content: session.notes || '',
             meetingLink: session.meetingLink || '',
             duration: session.duration
         });
@@ -172,6 +174,7 @@ const TeacherSessionsPage: React.FC<TeacherSessionsPageProps> = ({ onNavigate: _
             const student = students.find(st => st.id === s.student_id);
             return {
                 id: s.id,
+                studentId: s.student_id,
                 studentName: student ? student.name : 'Unknown Student',
                 studentAvatar: student?.avatar_url || null,
                 date: new Date(s.scheduled_at).toLocaleDateString('en-CA'),

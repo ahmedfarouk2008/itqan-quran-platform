@@ -306,4 +306,65 @@ describe('AuthContext', () => {
         expect(changeResult?.error?.message).toBe('كلمة المرور الحالية غير صحيحة');
         expect(mockVerifyBeforeUpdateEmail).not.toHaveBeenCalled();
     });
+
+    const signUpData = {
+        name: 'Test', username: 'Taken', phone: '01000000000', gender: 'male' as const, password: 'password123', role: 'student' as const,
+    };
+
+    it('signUp refuses a username already registered with a recovery email, before creating the account', async () => {
+        mockGetDoc.mockImplementation((ref: { path: string }) =>
+            Promise.resolve({ exists: () => ref.path === 'username_lookup/taken' }));
+
+        const { result } = renderHook(() => useAuth(), { wrapper });
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+        let signUpResult: { error: Error | null } | undefined;
+        await act(async () => {
+            signUpResult = await result.current.signUp(signUpData);
+        });
+
+        expect(signUpResult?.error?.message).toBe('اسم المستخدم مستخدم بالفعل');
+        expect(mockCreateUserWithEmailAndPassword).not.toHaveBeenCalled();
+    });
+
+    it('signUp still succeeds when the phone is already linked to another account', async () => {
+        mockGetDoc.mockResolvedValue({ exists: () => false });
+        mockCreateUserWithEmailAndPassword.mockResolvedValue({ user: { uid: 'user-1' } });
+        mockSetDoc.mockImplementation((ref: { path: string }) =>
+            ref.path.startsWith('phone_lookup/') ? Promise.reject({ code: 'permission-denied' }) : Promise.resolve());
+
+        const { result } = renderHook(() => useAuth(), { wrapper });
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+        let signUpResult: { error: Error | null } | undefined;
+        await act(async () => {
+            signUpResult = await result.current.signUp(signUpData);
+        });
+
+        expect(signUpResult?.error).toBeNull();
+        expect(mockSetDoc).toHaveBeenCalledWith({ path: 'username_lookup/taken' }, { email: 'taken@itqan.local' });
+    });
+
+    it('syncs a confirmed recovery email to both lookups before the profile', async () => {
+        const calls: string[] = [];
+        mockSetDoc.mockImplementation(async (ref: { path: string }) => { calls.push(ref.path); });
+        mockUpdateDoc.mockImplementation(async (ref: { path: string }) => { calls.push(ref.path); });
+        mockGetDoc.mockResolvedValue({
+            exists: () => true,
+            data: () => ({ id: 'user-1', role: 'student', username: 'sara', phone: '010', email: 'sara@itqan.local' }),
+        });
+        mockOnAuthStateChanged.mockImplementation((_auth, callback) => {
+            callback({
+                uid: 'user-1', email: 'sara@gmail.com',
+                reload: vi.fn().mockResolvedValue(undefined),
+                getIdToken: vi.fn(async () => { calls.push('token'); }),
+            });
+            return () => {};
+        });
+
+        const { result } = renderHook(() => useAuth(), { wrapper });
+        await waitFor(() => expect(result.current.profile?.email).toBe('sara@gmail.com'));
+
+        expect(calls).toEqual(['token', 'username_lookup/sara', 'phone_lookup/010', 'users/user-1']);
+    });
 });

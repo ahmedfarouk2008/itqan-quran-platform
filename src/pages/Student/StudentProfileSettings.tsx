@@ -7,6 +7,7 @@ import {
     Save,
     Camera
 } from 'lucide-react';
+import { updatePassword as firebaseUpdatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { getAvatarFallbackUrl } from '../Shared/avatarFallback';
@@ -14,8 +15,8 @@ import RecoveryEmailCard from '../Shared/RecoveryEmailCard';
 import '../../styles/pages/profile-settings.css';
 
 const StudentProfileSettings: React.FC = () => {
-    const { profile, updateProfile } = useAuth();
-    const { success } = useToast();
+    const { user, profile, updateProfile } = useAuth();
+    const { success, error: showError } = useToast();
     const [isUploading, setIsUploading] = useState(false);
 
     const [name, setName] = useState(profile?.name || '');
@@ -27,6 +28,7 @@ const StudentProfileSettings: React.FC = () => {
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
     // Update local state when profile loads
     React.useEffect(() => {
@@ -78,18 +80,48 @@ const StudentProfileSettings: React.FC = () => {
         }
     };
 
-    const handleUpdatePassword = (e: React.FormEvent) => {
+    const handleUpdatePassword = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (newPassword !== confirmPassword) {
-            // error('كلمة المرور غير متطابقة');
-            alert('كلمة المرور غير متطابقة');
+        if (!currentPassword) {
+            showError('الرجاء إدخال كلمة المرور الحالية');
             return;
         }
-        // In real app, call updatePassword logic (needs firebase re-auth usually)
-        success('تم تحديث كلمة المرور بنجاح');
-        setCurrentPassword('');
-        setNewPassword('');
-        setConfirmPassword('');
+        // Same minimum as signup.
+        if (newPassword.length < 8) {
+            showError('كلمة المرور الجديدة يجب أن تكون ٨ أحرف على الأقل');
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            showError('كلمة المرور غير متطابقة');
+            return;
+        }
+        if (!user?.email) {
+            showError('حدث خطأ أثناء تحديث كلمة المرور');
+            return;
+        }
+
+        setIsUpdatingPassword(true);
+        try {
+            const credential = EmailAuthProvider.credential(user.email, currentPassword);
+            await reauthenticateWithCredential(user, credential);
+            await firebaseUpdatePassword(user, newPassword);
+
+            success('تم تحديث كلمة المرور بنجاح');
+            setCurrentPassword('');
+            setNewPassword('');
+            setConfirmPassword('');
+        } catch (err: unknown) {
+            const code = (err as { code?: string }).code;
+            if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+                showError('كلمة المرور الحالية غير صحيحة');
+            } else if (code === 'auth/too-many-requests') {
+                showError('تم تجاوز عدد المحاولات المسموح بها. حاول لاحقاً');
+            } else {
+                showError('حدث خطأ أثناء تحديث كلمة المرور');
+            }
+        } finally {
+            setIsUpdatingPassword(false);
+        }
     };
 
     return (
@@ -224,9 +256,9 @@ const StudentProfileSettings: React.FC = () => {
                                 </div>
                             </div>
 
-                            <button type="submit" className="btn btn-secondary w-full">
+                            <button type="submit" className="btn btn-secondary w-full" disabled={isUpdatingPassword}>
                                 <Save size={18} />
-                                <span>تحديث كلمة المرور</span>
+                                <span>{isUpdatingPassword ? 'جاري التحديث...' : 'تحديث كلمة المرور'}</span>
                             </button>
                         </form>
                     </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db, Profile, TeacherSlot } from '../lib/firebase';
+import { removeAccountLookups } from '../services/accountLookup';
 import { collection, query, where, orderBy, limit, getDocs, writeBatch, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 
 const TEACHERS_QUERY_LIMIT = 200;
@@ -142,6 +143,7 @@ export const useTeachers = (): UseTeachersReturn => {
 
         try {
             await deleteDoc(doc(db, 'users', teacherId));
+            await removeAccountLookups(previousTeachers.find((t) => t.id === teacherId));
             return { error: null };
         } catch (err) {
             console.error('Error deleting teacher:', err);

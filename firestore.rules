@@ -1,29 +1,171 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Public phone -> internal-email lookup used only during login, before the
-    // user is authenticated. `get` (fetch by exact document ID) is allowed so
-    // the app can resolve a phone number to an email, but `list` stays denied
-    // so nobody can dump the whole phone_lookup collection. Writes (creating
-    // or updating a mapping) still require an authenticated session, since
-    // they only ever happen as part of signup/profile-update flows.
+
+    // ---------- Helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function profileOf(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+    function isAdmin() {
+      return signedIn() && profileOf(request.auth.uid).role == 'admin';
+    }
+    // A teacher deactivated by the admin loses access here too, not just in the UI.
+    function isTeacher() {
+      return signedIn()
+        && profileOf(request.auth.uid).role == 'teacher'
+        && profileOf(request.auth.uid).get('status', 'active') != 'inactive';
+    }
+    function isMyStudent(studentId) {
+      return isTeacher()
+        && profileOf(studentId).role == 'student'
+        && profileOf(studentId).teacher_id == request.auth.uid;
+    }
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // ---------- Login lookups ----------
+    // Resolved before sign-in, so `get` by exact ID is public but `list` is
+    // denied so nobody can dump the collection. An entry belongs to the account
+    // whose email it holds: nobody else can overwrite it, otherwise they could
+    // redirect that person's login and password-reset link.
+    function ownsLookup() {
+      return resource.data.email == request.auth.token.email
+        // The email just changed: the profile still holds the previous one.
+        || resource.data.email == profileOf(request.auth.uid).email;
+    }
+    function pointsToMe() {
+      return request.resource.data.keys().hasOnly(['email'])
+        && request.resource.data.email == request.auth.token.email;
+    }
+
     match /phone_lookup/{phone} {
+      function isMyPhone() {
+        return profileOf(request.auth.uid).phone.trim() == phone;
+      }
       allow get: if true;
-      allow list: if false;
-      allow write: if request.auth != null;
+      allow create: if signedIn() && (isAdmin() || (pointsToMe() && isMyPhone()));
+      allow update: if signedIn() && pointsToMe() && isMyPhone() && ownsLookup();
+      allow delete: if signedIn() && (isAdmin() || ownsLookup());
     }
 
-    // Same pattern as phone_lookup: resolves a username to the account's actual
-    // registered email (synthetic or a real recovery email) before sign-in, and
-    // is what "forgot password" uses to find where a reset link should go.
     match /username_lookup/{username} {
+      function isMyUsername() {
+        return profileOf(request.auth.uid).username == username;
+      }
       allow get: if true;
-      allow list: if false;
-      allow write: if request.auth != null;
+      allow create: if signedIn() && (isAdmin() || (pointsToMe() && isMyUsername()));
+      allow update: if signedIn() && pointsToMe() && isMyUsername() && ownsLookup();
+      allow delete: if isAdmin();
     }
 
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    // ---------- Users ----------
+    match /users/{uid} {
+      function isSelf() {
+        return signedIn() && request.auth.uid == uid;
+      }
+      function isAssignedStudent() {
+        return isTeacher()
+          && resource.data.role == 'student'
+          && resource.data.teacher_id == request.auth.uid;
+      }
+      function unset(field) {
+        return request.resource.data.get(field, null) == null;
+      }
+
+      allow get: if isSelf()
+        || (signedIn() && resource.data.role == 'teacher')
+        || isAssignedStudent()
+        || isAdmin();
+      allow list: if isAssignedStudent() || isAdmin();
+
+      // Self-signup only ever creates a plain student; teachers are added by an admin.
+      allow create: if isAdmin()
+        || (isSelf()
+          && request.resource.data.id == uid
+          && request.resource.data.role == 'student'
+          && request.resource.data.status == 'active'
+          && request.resource.data.email == request.auth.token.email
+          && unset('teacher_id') && unset('subscription')
+          && unset('pending_package_change') && unset('subscription_status')
+          && unset('subscription_renewed_at') && unset('awards')
+          && unset('teacher_notes') && unset('rating'));
+
+      allow update: if isAdmin()
+        || (isSelf()
+          && changedOnly(['name', 'phone', 'bio', 'avatar_url', 'goals', 'level', 'timezone', 'updated_at', 'email'])
+          && (request.resource.data.email == resource.data.email
+            || request.resource.data.email == request.auth.token.email))
+        // Package changes stay a proposal (pending_package_change) until an admin applies them.
+        || (isAssignedStudent()
+          && changedOnly(['current_surah', 'current_ayah', 'memorized_ayahs', 'status',
+                          'awards', 'teacher_notes', 'pending_package_change']));
+
+      allow delete: if isAdmin();
     }
+
+    // ---------- Sessions ----------
+    // Reads below are open to every active teacher (not only the student's own)
+    // because the app queries these collections by student_id alone, and rules
+    // can't reliably look up the student's teacher for a list query.
+    match /sessions/{id} {
+      allow read: if signedIn()
+        && (resource.data.student_id == request.auth.uid || isTeacher() || isAdmin());
+      allow create: if isAdmin()
+        || (request.resource.data.teacher_id == request.auth.uid
+          && request.resource.data.booked_by == 'teacher'
+          && isMyStudent(request.resource.data.student_id));
+      allow update: if isAdmin()
+        || (isTeacher()
+          && resource.data.teacher_id == request.auth.uid
+          && changedOnly(['student_id', 'type', 'status', 'duration', 'scheduled_at', 'notes', 'summary', 'meeting_link'])
+          && (request.resource.data.student_id == resource.data.student_id
+            || isMyStudent(request.resource.data.student_id)));
+      allow delete: if isAdmin()
+        || (isTeacher()
+          && resource.data.teacher_id == request.auth.uid
+          && resource.data.status == 'ملغاة');
+    }
+
+    // ---------- Attendance (one doc per student per day) ----------
+    match /attendance_records/{id} {
+      allow read: if signedIn()
+        && (resource.data.student_id == request.auth.uid || isTeacher() || isAdmin());
+      allow create, update: if signedIn()
+        && id == request.resource.data.student_id + '_' + request.resource.data.date
+        && request.resource.data.marked_by == request.auth.uid
+        && request.resource.data.status in ['present', 'late', 'absent']
+        && (isAdmin() || isMyStudent(request.resource.data.student_id));
+      allow delete: if isAdmin() || isMyStudent(resource.data.student_id);
+    }
+
+    // ---------- Follow-up records ----------
+    match /follow_up_records/{id} {
+      allow read: if signedIn()
+        && (resource.data.student_id == request.auth.uid || isTeacher() || isAdmin());
+      allow create: if isAdmin()
+        || (request.resource.data.teacher_id == request.auth.uid
+          && isMyStudent(request.resource.data.student_id));
+      allow update: if isAdmin()
+        || (isMyStudent(resource.data.student_id)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['student_id', 'teacher_id']));
+      allow delete: if isAdmin() || isMyStudent(resource.data.student_id);
+    }
+
+    // ---------- Notifications ----------
+    match /notifications/{id} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isAdmin() || isMyStudent(request.resource.data.userId);
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && changedOnly(['isRead']);
+    }
+
+    // Everything else is denied, including `homework`, `messages` and
+    // `teacher_slots`: their hooks exist but no screen uses them. Add rules
+    // here before bringing any of them back.
   }
 }

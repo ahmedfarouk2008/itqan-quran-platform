@@ -84,7 +84,7 @@ const TeacherProfileSettings: React.FC = () => {
             setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
         } catch (error: unknown) {
             const firebaseError = error as { code?: string };
-            if (firebaseError.code === 'auth/wrong-password') {
+            if (firebaseError.code === 'auth/wrong-password' || firebaseError.code === 'auth/invalid-credential') {
                 showError('كلمة المرور الحالية غير صحيحة');
             } else if (firebaseError.code === 'auth/too-many-requests') {
                 showError('تم تجاوز عدد المحاولات المسموح بها. حاول لاحقاً');

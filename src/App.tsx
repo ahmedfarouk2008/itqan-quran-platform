@@ -39,6 +39,7 @@ const AdminCalendarPage = lazy(() => import('./pages/Admin/AdminCalendarPage'));
 const AdminProfileSettings = lazy(() => import('./pages/Admin/AdminProfileSettings'));
 
 import AppLayout from './components/Layout/AppLayout';
+import AdminQuotaWatcher from './components/Admin/AdminQuotaWatcher';
 
 // Styles
 import './styles/globals.css';
@@ -317,6 +318,7 @@ const AppShell: React.FC<AppShellProps> = ({ profile, onLogout }) => {
             onTabChange={onNavigate}
             onLogout={onLogout}
         >
+            {profile.role === 'admin' && <AdminQuotaWatcher />}
             {renderContent()}
         </AppLayout>
     );

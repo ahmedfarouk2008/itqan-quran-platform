@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { GraduationCap, Plus, Trash2, X } from 'lucide-react';
 import { useTeachers } from '../../hooks';
 import { useAuth } from '../../contexts/AuthContext';
+import { isPasswordValid, PASSWORD_HINT } from '../../utils/passwordPolicy';
 import { useToast } from '../../contexts/ToastContext';
 import '../../styles/pages/admin.css';
 
@@ -48,8 +49,8 @@ const AdminTeachersPage: React.FC = () => {
             setFormError('صيغة البريد الإلكتروني غير صحيحة');
             return;
         }
-        if (form.password.length < 8) {
-            setFormError('كلمة المرور يجب أن تكون ٨ أحرف على الأقل');
+        if (!isPasswordValid(form.password)) {
+            setFormError(`كلمة المرور يجب أن تكون ${PASSWORD_HINT}`);
             return;
         }
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { User, Mail, Phone, Lock, Save } from 'lucide-react';
 import { updatePassword as firebaseUpdatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { useAuth } from '../../contexts/AuthContext';
+import { isPasswordValid, PASSWORD_HINT } from '../../utils/passwordPolicy';
 import { useToast } from '../../contexts/ToastContext';
 import RecoveryEmailCard from '../Shared/RecoveryEmailCard';
 import '../../styles/pages/profile-settings.css';
@@ -45,8 +46,8 @@ const AdminProfileSettings: React.FC = () => {
             showError('الرجاء إدخال كلمة المرور الحالية');
             return;
         }
-        if (newPassword.length < 6) {
-            showError('كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل');
+        if (!isPasswordValid(newPassword)) {
+            showError(`كلمة المرور الجديدة يجب أن تكون ${PASSWORD_HINT}`);
             return;
         }
         if (!user || !user.email) return;
@@ -169,6 +170,7 @@ const AdminProfileSettings: React.FC = () => {
                                         onChange={(e) => setNewPassword(e.target.value)}
                                     />
                                 </div>
+                                <small style={{ color: 'var(--color-neutral-500)' }}>{PASSWORD_HINT}</small>
                             </div>
 
                             <div className="form-group">

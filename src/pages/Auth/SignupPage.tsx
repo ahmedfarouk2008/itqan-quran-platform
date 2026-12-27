@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BookOpen, Eye, EyeOff, ChevronLeft } from 'lucide-react';
 import { UserRole } from '../../types';
+import { getPasswordRequirements, isPasswordValid } from '../../utils/passwordPolicy';
 import '../../styles/pages/auth.css';
 
 // ==============================================
@@ -40,12 +41,6 @@ const SignupPage: React.FC<SignupPageProps> = ({
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState<{ name?: string; username?: string; phone?: string; gender?: string; recoveryEmail?: string; password?: string; general?: string }>({});
 
-    const passwordRequirements = [
-        { label: '٨ أحرف على الأقل', met: password.length >= 8 },
-        { label: 'حرف كبير ورقم', met: /[A-Z]/.test(password) && /[0-9]/.test(password) },
-    ];
-
-    const isPasswordValid = passwordRequirements.every(req => req.met);
     const usernameRegex = /^[a-zA-Z0-9_]{3,20}$/;
     const phoneRegex = /^01[0-9]{9}$/;
 
@@ -79,7 +74,7 @@ const SignupPage: React.FC<SignupPageProps> = ({
             newErrors.recoveryEmail = 'صيغة البريد الإلكتروني غير صحيحة';
         }
 
-        if (!isPasswordValid) {
+        if (!isPasswordValid(password)) {
             newErrors.password = 'كلمة المرور لا تستوفي الشروط';
         }
 
@@ -279,8 +274,9 @@ const SignupPage: React.FC<SignupPageProps> = ({
 
                         {/* Password Strength */}
                         <div style={{ display: 'flex', gap: '10px', marginTop: '6px', fontSize: '0.75rem', color: '#6b7280' }}>
-                            <span style={{ color: password.length >= 8 ? '#10b981' : 'inherit' }}>• ٨ أحرف على الأقل وارقام</span>
-                            <span style={{ color: /[A-Z]/.test(password) && /[0-9]/.test(password) ? '#10b981' : 'inherit' }}>• حرف عالاقل كبير</span>
+                            {getPasswordRequirements(password).map((req) => (
+                                <span key={req.label} style={{ color: req.met ? '#10b981' : 'inherit' }}>• {req.label}</span>
+                            ))}
                         </div>
                     </div>
 

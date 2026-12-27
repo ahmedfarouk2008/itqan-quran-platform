@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { updatePassword as firebaseUpdatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { useAuth } from '../../contexts/AuthContext';
+import { isPasswordValid, PASSWORD_HINT } from '../../utils/passwordPolicy';
 import { useToast } from '../../contexts/ToastContext';
 import { getAvatarFallbackUrl } from '../Shared/avatarFallback';
 import RecoveryEmailCard from '../Shared/RecoveryEmailCard';
@@ -65,8 +66,8 @@ const TeacherProfileSettings: React.FC = () => {
             return;
         }
 
-        if (passwordData.newPassword.length < 6) {
-            showError('كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل');
+        if (!isPasswordValid(passwordData.newPassword)) {
+            showError(`كلمة المرور الجديدة يجب أن تكون ${PASSWORD_HINT}`);
             return;
         }
 
@@ -218,6 +219,7 @@ const TeacherProfileSettings: React.FC = () => {
                                         onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
                                     />
                                 </div>
+                                <small style={{ color: 'var(--color-neutral-500)' }}>{PASSWORD_HINT}</small>
                             </div>
 
                             <div className="form-group">

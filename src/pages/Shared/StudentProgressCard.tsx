@@ -146,7 +146,8 @@ const StudentProgressCard: React.FC<StudentProgressCardProps> = ({ student, canM
 
     return (
         <div className="progress-card-stack">
-            {student.subscription_status === 'awaiting_renewal' && (
+            {/* Also shown from the live count, before an admin's browser has recorded the status. */}
+            {(student.subscription_status === 'awaiting_renewal' || quotaUsage?.exceeded) && (
                 <div className="quota-banner">
                     <AlertTriangle size={20} />
                     <div className="quota-banner-body">

@@ -1,67 +1,102 @@
 # إتقان - منصة تعليم القرآن الكريم
 
-منصة متكاملة لتعليم القرآن الكريم، تربط بين الطلاب والمعلمات لتسهيل الحفظ والتجويد والتفسير.
+منصة لتعليم القرآن الكريم (حفظ وتجويد وتفسير) تربط بين الأدمن والمعلمين والطلاب.
 
-## 🚀 المميزات
+الموقع: https://itqan-quraan.vercel.app
 
-- ✅ تسجيل الدخول وإنشاء الحسابات
-- ✅ اختيار الأهداف (حفظ / تجويد / تفسير)
-- ✅ لوحة تحكم للطالب
-- ✅ حجز الجلسات مع المعلمات
-- ✅ نظام الواجبات
-- ✅ الرسائل المباشرة
-- ✅ تتبع التقدم في الحفظ
+## الأدوار
 
-## 🛠️ التقنيات المستخدمة
+| الدور | أهم الصلاحيات |
+|---|---|
+| **الأدمن** | إضافة المعلمين وتعطيلهم، تعيين معلم لكل طالب، الباقات، تقويم الحجوزات، متابعة الأداء، تأكيد التجديد، حذف الحسابات |
+| **المعلم** | جدولة الجلسات وإنهاؤها، الحضور، تقدم الحفظ، سجلات المتابعة، الملاحظات والأوسمة، اقتراح تعديل الباقة |
+| **الطالب** | عرض الجلسات والانضمام لها، متابعة التقدم والحضور وسجل المتابعة |
 
-- **Frontend**: React + TypeScript + Vite
-- **Styling**: Vanilla CSS with Design Tokens
-- **Backend**: Supabase (Authentication + Database + Real-time)
-- **Icons**: Lucide React
+المصحف الكامل والإشعارات واسترجاع كلمة المرور متاحة لكل الأدوار.
 
-## 📦 التثبيت
+## التقنيات
+
+- **الواجهة:** React 18 + TypeScript + Vite، مع React Router
+- **التصميم:** CSS عادي مع Design Tokens (`src/styles/design-tokens.css`)
+- **الحسابات والبيانات:** Firebase Authentication + Cloud Firestore
+- **نص المصحف:** AlQuran Cloud API (الرسم العثماني)
+- **الاختبارات:** Vitest + Testing Library، ومحاكي Firestore للقواعد
+- **النشر:** Vercel، ويعمل كتطبيق PWA
+
+## التشغيل محليًا
 
 ```bash
-# Clone the repository
-git clone https://github.com/YOUR_USERNAME/itqan-quran-platform.git
-
-# Navigate to the project directory
-cd itqan-quran-platform
-
-# Install dependencies
 npm install
+```
 
-# Create .env.local file with your Supabase credentials
-echo "VITE_SUPABASE_URL=your_supabase_url" > .env.local
-echo "VITE_SUPABASE_ANON_KEY=your_supabase_anon_key" >> .env.local
+أنشئ ملف `.env.local` بقيم مشروع Firebase (من Project settings ← Your apps):
 
-# Start the development server
+```bash
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+```
+
+ثم:
+
+```bash
 npm run dev
 ```
 
-## 🗄️ إعداد قاعدة البيانات
+## إعداد مشروع Firebase جديد
 
-1. أنشئ مشروع جديد على [Supabase](https://supabase.com)
-2. شغّل ملف `supabase/schema.sql` في SQL Editor
-3. عطّل Email Confirmation من Authentication → Providers → Email
+1. فعّل **Authentication** بطريقة Email/Password، وأنشئ قاعدة **Cloud Firestore**.
+2. انشر القواعد والفهارس:
 
-## 📁 هيكل المشروع
+   ```bash
+   firebase deploy --only firestore --project <project-id>
+   ```
+
+3. لإنشاء أول أدمن: سجّل حسابًا عاديًا من الموقع، ثم غيّر `role` إلى `admin` في مستند المستخدم داخل مجموعة `users` من Firebase Console. المعلمون يضيفهم الأدمن من داخل المنصة.
+
+## الأوامر
+
+| الأمر | الوظيفة |
+|---|---|
+| `npm run dev` | تشغيل نسخة التطوير |
+| `npm run build` | فحص الأنواع وبناء نسخة النشر |
+| `npm test` | اختبارات التطبيق |
+| `npm run test:rules` | اختبارات صلاحيات Firestore على محاكي محلي (يحتاج Java وFirebase CLI) |
+
+## النشر
+
+الدمج في `main` ينشر التطبيق على Vercel. قواعد Firestore **لا تُنشر معه**، ولازم تتنشر يدويًا بعد أي تعديل عليها:
+
+```bash
+firebase deploy --only firestore:rules --project itqan-quraan
+```
+
+## هيكل المشروع
 
 ```
 src/
 ├── components/     # المكونات المشتركة
-├── contexts/       # React Contexts (Auth, Toast)
-├── hooks/          # Custom Hooks
-├── lib/            # Supabase client
-├── pages/          # صفحات التطبيق
+├── config/         # خطوات الجولة التعريفية
+├── contexts/       # Auth, Toast, Tour
+├── hooks/          # قراءة وكتابة بيانات Firestore
+├── lib/            # إعداد Firebase وأنواع البيانات
+├── pages/          # الصفحات: Admin, Teacher, Student, Shared, Auth, Landing
+├── services/       # الإشعارات وبيانات تسجيل الدخول
 ├── styles/         # ملفات CSS
-└── types/          # TypeScript types
+└── utils/          # الباقات، إحصاءات الجلسات، شروط كلمة المرور
+firestore.rules     # صلاحيات قاعدة البيانات لكل دور
+firestore-tests/    # اختبارات الصلاحيات
 ```
 
-## 📄 الترخيص
+مجلدات `views/` و`components/` و`services/` و`supabase/` وملفات `App.tsx` و`index.tsx` و`types.ts` في جذر المشروع من نسخة قديمة وغير مستخدمة.
+
+## تنبيه انتهاء الباقة
+
+لا يوجد خادم يعمل في الخلفية. الطالب والمعلم يظهر لهما التنبيه داخل صفحة التقدم فور انتهاء الجلسات، أما إشعارات الجرس فتُرسل عندما يفتح أي أدمن المنصة.
+
+## الترخيص
 
 هذا المشروع خاص ومملوك لـ Cortex Studio.
-
----
-
-**صنع بـ ❤️ لخدمة القرآن الكريم**

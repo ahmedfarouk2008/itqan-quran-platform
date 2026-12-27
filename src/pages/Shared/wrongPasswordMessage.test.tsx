@@ -29,7 +29,7 @@ it.each([
     m.reauthenticate.mockRejectedValue({ code });
     const { container } = render(<Page />);
     const inputs = container.querySelectorAll('input[type="password"]');
-    ['wrong', 'new-pass1', 'new-pass1'].forEach((value, i) => fireEvent.change(inputs[i], { target: { value } }));
+    ['wrong', 'New-pass1', 'New-pass1'].forEach((value, i) => fireEvent.change(inputs[i], { target: { value } }));
     fireEvent.submit(inputs[0].closest('form')!);
 
     await waitFor(() => expect(m.error).toHaveBeenCalledWith('كلمة المرور الحالية غير صحيحة'));

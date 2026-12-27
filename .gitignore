@@ -34,7 +34,7 @@ lerna-debug.log*
 
 # Testing
 coverage/
-firestore-debug.log
+*-debug.log
 
 # Misc
 *.local

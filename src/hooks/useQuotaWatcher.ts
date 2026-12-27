@@ -8,10 +8,10 @@ import { notificationService } from '../services/notificationService';
 // Quota Watcher - يكتشف انتهاء جلسات الشهر ويبلّغ الثلاثة أطراف
 // ==============================================
 // There's no Cloud Functions / cron here (no Blaze plan), so this check runs
-// client-side whenever an admin has the monitoring page open — the first admin
-// to load it after a student crosses their monthly quota is the one whose
+// client-side whenever an admin opens the app (see AdminQuotaWatcher) — the first
+// admin to open it after a student crosses their monthly quota is the one whose
 // browser fires the update + notifications. `processedRef` just prevents
-// re-firing on every re-render within the same page visit; the real guard
+// re-firing on every re-render within the same check; the real guard
 // against repeat notifications across visits is `subscription_status` itself.
 export const useQuotaWatcher = (students: Profile[], sessions: Session[], isReady: boolean): void => {
     const processedRef = useRef<Set<string>>(new Set());

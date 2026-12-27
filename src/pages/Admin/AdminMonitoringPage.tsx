@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Activity, Users, GraduationCap, X } from 'lucide-react';
-import { useStudents, useTeachers, useAllSessions, useQuotaWatcher } from '../../hooks';
+import { useStudents, useTeachers, useAllSessions } from '../../hooks';
 import { useAuth } from '../../contexts/AuthContext';
 import { Session } from '../../lib/firebase';
 import { computeSessionStats, regularityRate, SessionStatsCounts } from '../../utils/sessionStats';
@@ -25,8 +25,6 @@ const AdminMonitoringPage: React.FC = () => {
     const [viewingStudentId, setViewingStudentId] = useState<string | null>(null);
 
     const isLoading = studentsLoading || teachersLoading || sessionsLoading;
-
-    useQuotaWatcher(students, sessions, !isLoading);
 
     const sessionsByStudent = useMemo(() => {
         const map = new Map<string, Session[]>();

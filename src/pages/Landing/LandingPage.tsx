@@ -126,11 +126,11 @@ const LandingPage: React.FC<{ content?: LandingContent }> = ({ content = landing
                     <div className="landing-wrap hero-grid">
                         <div className="hero-content">
                             <h1 className="hero-title">
-                                أتقن القرآن الكريم
+                                أتقن القرآن الكريم{' '}
                                 <span>مع معلم مجاز يتابع تقدّمك</span>
                             </h1>
                             <p className="hero-subtitle">
-                                جلسات مباشرة في الحفظ والتجويد والتفسير، بمواعيد ثابتة كل أسبوع،
+                                تحفيظ وتجويد وتفسير أونلاين في جلسات مباشرة بمواعيد ثابتة كل أسبوع،
                                 وتبدأ بحصة تعارف مع معلمك. للأطفال من ٦ سنوات وللكبار.
                             </p>
                             <div className="hero-actions">

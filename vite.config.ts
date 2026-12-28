@@ -9,12 +9,16 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
+      includeAssets: ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-icon.png'],
+      workbox: {
+        // Let real files and the API reach the server instead of the cached app shell
+        navigateFallbackDenylist: [/^\/api\//, /\.[a-z0-9]+$/i],
+      },
       manifest: {
         name: 'إتقان - منصة تعليم القرآن الكريم',
         short_name: 'إتقان',
         description: 'منصة متكاملة لتعليم القرآن الكريم ومتابعته',
-        theme_color: '#10b981',
+        theme_color: '#047857',
         background_color: '#ffffff',
         display: 'standalone',
         scope: '/',
@@ -32,10 +36,10 @@ export default defineConfig({
             type: 'image/png'
           },
           {
-            src: 'pwa-512x512.png',
+            src: 'pwa-maskable-512x512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable'
+            purpose: 'maskable'
           }
         ]
       }

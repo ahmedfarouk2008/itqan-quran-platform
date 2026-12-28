@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://itqan-quraan.vercel.app/sitemap.xml

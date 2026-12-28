@@ -1,8 +1,18 @@
 {
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|.*\\..*).*)",
       "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/",
+      "headers": [{ "key": "Link", "value": "<https://itqan-quraan.vercel.app/>; rel=\"canonical\"" }]
+    },
+    {
+      "source": "/(app|login|signup|forgot-password|onboarding)/:path*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }
   ],
   "schedules": {

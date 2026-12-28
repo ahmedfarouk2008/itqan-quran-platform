@@ -112,7 +112,7 @@
 }
 .landing-page .verse-source { color: var(--color-secondary-200); font-size: var(--font-size-sm); }
 
-.next-session {
+.hero-next-session {
     position: absolute;
     bottom: 0;
     inset-inline-start: 50%;
@@ -128,9 +128,9 @@
     box-shadow: var(--shadow-xl);
 }
 
-.next-session strong, .next-session small { display: block; }
-.next-session small { display: flex; align-items: center; gap: var(--space-1); color: var(--color-neutral-600); font-size: 0.875rem; }
-.next-session-icon {
+.hero-next-session strong, .hero-next-session small { display: block; }
+.hero-next-session small { display: flex; align-items: center; gap: var(--space-1); color: var(--color-neutral-600); font-size: 0.875rem; }
+.hero-next-session-icon {
     display: grid;
     place-items: center;
     flex-shrink: 0;

@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/((?!api/|.*\\..*).*)",
-      "destination": "/index.html"
+      "destination": "/app.html"
     }
   ],
   "headers": [
@@ -11,7 +11,7 @@
       "headers": [{ "key": "Link", "value": "<https://itqan-quraan.vercel.app/>; rel=\"canonical\"" }]
     },
     {
-      "source": "/(app|login|signup|forgot-password|onboarding)",
+      "source": "/(app|app.html|login|signup|forgot-password|onboarding)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     },
     {

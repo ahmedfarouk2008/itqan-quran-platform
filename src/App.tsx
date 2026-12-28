@@ -12,8 +12,11 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider, useToast } from './contexts/ToastContext';
 import { TourProvider } from './contexts/TourContext';
 
+// Not lazy: "/" is prerendered, and waiting for a chunk would swap it for the loader
+import LandingPage from './pages/Landing/LandingPage';
+import { hasSignedInHint, setSignedInHint } from './utils/signedInHint';
+
 // Pages — lazy-loaded so each route's bundle is only fetched when it's visited
-const LandingPage = lazy(() => import('./pages/Landing/LandingPage'));
 const LoginPage = lazy(() => import('./pages/Auth/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/Auth/ForgotPasswordPage'));
 const SignupPage = lazy(() => import('./pages/Auth/SignupPage'));
@@ -80,6 +83,10 @@ const AppContent: React.FC = () => {
     const { success, error: showError } = useToast();
     const navigate = useNavigate();
     const location = useLocation();
+
+    useEffect(() => {
+        if (!isLoading) setSignedInHint(isAuthenticated);
+    }, [isLoading, isAuthenticated]);
 
     useEffect(() => {
         document.title = location.pathname === '/'
@@ -162,7 +169,7 @@ const AppContent: React.FC = () => {
     };
 
     // Loading state
-    if (isLoading) {
+    if (isLoading && (location.pathname !== '/' || hasSignedInHint())) {
         return <PageLoader />;
     }
 

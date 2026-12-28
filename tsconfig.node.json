@@ -1,6 +1,7 @@
 {
     "compilerOptions": {
         "composite": true,
+        "target": "ES2020",
         "skipLibCheck": true,
         "module": "ESNext",
         "moduleResolution": "bundler",
@@ -8,6 +9,7 @@
         "strict": true
     },
     "include": [
-        "vite.config.ts"
+        "vite.config.ts",
+        "build-plugins"
     ]
 }

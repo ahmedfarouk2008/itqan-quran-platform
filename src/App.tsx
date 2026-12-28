@@ -155,7 +155,7 @@ const AppContent: React.FC = () => {
     return (
         <Suspense fallback={<PageLoader />}>
             <Routes>
-                <Route path="/" element={<LandingPage onGetStarted={() => navigate('/login')} />} />
+                <Route path="/" element={<LandingPage />} />
                 <Route
                     path="/login"
                     element={(

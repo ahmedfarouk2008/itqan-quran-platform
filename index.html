@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="تعلّم القرآن الكريم أونلاين مع معلمين ومعلمات مجازين: حفظ وتجويد وتفسير في جلسات مباشرة بمواعيد ثابتة، للأطفال من ٦ سنوات وللكبار. ابدأ بحصة تعارف.">
+    <meta name="description" content="تعلّم القرآن الكريم أونلاين مع معلمين ومعلمات مجازين: حفظ وتجويد وتفسير في جلسات مباشرة بمواعيد ثابتة، للأطفال من ٦ سنوات وللكبار. ابدأ بحصة تعارف مجانية.">
     <meta name="theme-color" content="#059669">
     
     <title>تحفيظ القرآن أونلاين للأطفال والكبار | إتقان</title>
@@ -21,7 +21,7 @@
     <meta property="og:locale" content="ar_EG">
     <meta property="og:url" content="https://itqan-quraan.vercel.app/">
     <meta property="og:title" content="تحفيظ القرآن أونلاين للأطفال والكبار | إتقان">
-    <meta property="og:description" content="تعلّم القرآن الكريم أونلاين مع معلمين ومعلمات مجازين: حفظ وتجويد وتفسير في جلسات مباشرة بمواعيد ثابتة، للأطفال من ٦ سنوات وللكبار. ابدأ بحصة تعارف.">
+    <meta property="og:description" content="تعلّم القرآن الكريم أونلاين مع معلمين ومعلمات مجازين: حفظ وتجويد وتفسير في جلسات مباشرة بمواعيد ثابتة، للأطفال من ٦ سنوات وللكبار. ابدأ بحصة تعارف مجانية.">
     <meta property="og:image" content="https://itqan-quraan.vercel.app/og-image.jpg">
     <meta property="og:image:type" content="image/jpeg">
     <meta property="og:image:width" content="1200">
@@ -50,7 +50,7 @@
           "url": "https://itqan-quraan.vercel.app/",
           "logo": "https://itqan-quraan.vercel.app/pwa-512x512.png",
           "image": "https://itqan-quraan.vercel.app/og-image.jpg",
-          "description": "تعلّم القرآن الكريم أونلاين مع معلمين ومعلمات مجازين: حفظ وتجويد وتفسير في جلسات مباشرة بمواعيد ثابتة، للأطفال من ٦ سنوات وللكبار. ابدأ بحصة تعارف.",
+          "description": "تعلّم القرآن الكريم أونلاين مع معلمين ومعلمات مجازين: حفظ وتجويد وتفسير في جلسات مباشرة بمواعيد ثابتة، للأطفال من ٦ سنوات وللكبار. ابدأ بحصة تعارف مجانية.",
           "contactPoint": {
             "@type": "ContactPoint",
             "contactType": "customer service",
@@ -67,6 +67,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;700&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
     
+    <script>
+      // Key shared with src/utils/signedInHint.ts
+      try { if (localStorage.getItem('itqan:signed-in')) document.documentElement.classList.add('signed-in'); } catch (e) {}
+    </script>
+
     <!-- Loading styles -->
     <style>
       .loading-screen {
@@ -94,6 +99,9 @@
         border-radius: 50%;
         animation: spin 1s linear infinite;
       }
+      /* Home page is prerendered at build time; a returning user sees the loader instead */
+      [data-prerendered-loader], .signed-in [data-prerendered] { display: none; }
+      .signed-in [data-prerendered-loader] { display: block; }
       @keyframes spin {
         to { transform: rotate(360deg); }
       }

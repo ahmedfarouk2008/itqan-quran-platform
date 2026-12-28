@@ -35,7 +35,7 @@ const STEPS = [
         description: 'تختار الإدارة لك معلماً أو معلمة، وتثبّت معك أيام الجلسات وموعدها.',
     },
     {
-        title: 'ابدأ بحصة تعارف',
+        title: 'ابدأ بحصة تعارف مجانية',
         description: 'تتعرف فيها على معلمك، ثم تنضم إلى جلساتك الأسبوعية من الرابط الظاهر في حسابك.',
     },
     {
@@ -51,8 +51,8 @@ const PLANS = [
 
 const FAQ = [
     {
-        question: 'هل توجد حصة تعارف قبل البدء؟',
-        answer: 'نعم، تبدأ رحلتك بحصة تعارف بينك وبين معلمك قبل جلساتك الأسبوعية.',
+        question: 'هل حصة التعارف مجانية؟',
+        answer: 'نعم، تبدأ رحلتك بحصة تعارف مجانية بينك وبين معلمك، ولا تُحسب من جلسات باقتك.',
     },
     {
         question: 'كيف تتم الجلسات التعليمية؟',
@@ -131,7 +131,7 @@ const LandingPage: React.FC<{ content?: LandingContent }> = ({ content = landing
                             </h1>
                             <p className="hero-subtitle">
                                 تحفيظ وتجويد وتفسير أونلاين في جلسات مباشرة بمواعيد ثابتة كل أسبوع،
-                                وتبدأ بحصة تعارف مع معلمك. للأطفال من ٦ سنوات وللكبار.
+                                وتبدأ بحصة تعارف مجانية مع معلمك. للأطفال من ٦ سنوات وللكبار.
                             </p>
                             <div className="hero-actions">
                                 <Link to="/signup" className="btn btn-primary btn-lg">
@@ -149,7 +149,7 @@ const LandingPage: React.FC<{ content?: LandingContent }> = ({ content = landing
                                 <p className="verse" lang="ar">﴿ وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا ﴾</p>
                                 <p className="verse-source">سورة المزمل، الآية ٤</p>
                             </div>
-                            <div className="next-session" aria-hidden="true">
+                            <div className="hero-next-session" aria-hidden="true">
                                 <span className="next-session-icon"><Video size={20} /></span>
                                 <div>
                                     <strong>الجلسة القادمة: تجويد</strong>

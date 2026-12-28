@@ -2,15 +2,19 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
+import { prerenderLanding } from './build-plugins/prerenderLanding';
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    prerenderLanding(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-icon.png'],
       workbox: {
+        // index.html is the prerendered home page; every other route starts from the empty shell
+        navigateFallback: '/app.html',
         // Let real files and the API reach the server instead of the cached app shell
         navigateFallbackDenylist: [/^\/api\//, /\.[a-z0-9]+$/i],
       },

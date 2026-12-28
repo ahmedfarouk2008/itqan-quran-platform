@@ -175,7 +175,9 @@
     color: #10b981;
 }
 
-.btn-primary {
+/* Scoped: this file stays loaded after login, and used to stretch every green button in the app.
+   :where() keeps the original specificity, so the auth pages look exactly as before. */
+:where(.auth-page) .btn-primary {
     width: 100%;
     padding: 14px;
     background: #10b981;
@@ -190,12 +192,12 @@
     margin-top: 8px;
 }
 
-.btn-primary:hover {
+:where(.auth-page) .btn-primary:hover {
     background: #059669;
     transform: translateY(-1px);
 }
 
-.btn-primary:active {
+:where(.auth-page) .btn-primary:active {
     transform: translateY(0);
 }
 

@@ -27,17 +27,7 @@
 .landing-page .btn-primary { background-color: var(--color-primary-700); color: white; }
 .landing-page .btn-primary:hover { background-color: var(--color-primary-800); }
 .landing-page .btn-outline { color: var(--color-primary-700); border-color: var(--color-primary-700); }
-/* auth.css restyles `.btn-primary` globally (width, margin, font...) and stays loaded after
-   visiting /login, so the landing buttons state their own values */
-.landing-page .btn {
-    width: auto;
-    margin: 0;
-    border-radius: var(--radius-xl);
-    font-weight: var(--font-weight-medium);
-    white-space: nowrap;
-}
-.landing-page .btn-lg { font-size: var(--font-size-lg); }
-.landing-page .btn-sm { padding: var(--space-2) var(--space-4); font-size: var(--font-size-sm); }
+.landing-page .btn { white-space: nowrap; }
 
 /* ---------- Header ---------- */
 .landing-header {

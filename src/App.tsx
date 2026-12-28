@@ -59,6 +59,14 @@ const PageLoader: React.FC = () => (
 
 const DEFAULT_TAB = 'dashboard';
 
+// Browser-tab titles. The landing page keeps the full search title from index.html.
+const LANDING_TITLE = document.title;
+const PAGE_TITLES: Record<string, string> = {
+    '/login': 'تسجيل الدخول | إتقان',
+    '/signup': 'إنشاء حساب | إتقان',
+    '/forgot-password': 'استرجاع كلمة المرور | إتقان',
+};
+
 // Which :tab values each role is allowed to view — enforced in AppShell below so
 // typing another role's URL directly redirects instead of silently rendering it.
 const ALLOWED_TABS: Record<string, string[]> = {
@@ -72,6 +80,12 @@ const AppContent: React.FC = () => {
     const { success, error: showError } = useToast();
     const navigate = useNavigate();
     const location = useLocation();
+
+    useEffect(() => {
+        document.title = location.pathname === '/'
+            ? LANDING_TITLE
+            : PAGE_TITLES[location.pathname] ?? 'إتقان';
+    }, [location.pathname]);
 
     // Redirect based on auth state — mirrors the previous currentView state machine,
     // but now expressed as URL navigation so deep links and the back button work.

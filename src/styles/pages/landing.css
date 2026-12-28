@@ -27,7 +27,17 @@
 .landing-page .btn-primary { background-color: var(--color-primary-700); color: white; }
 .landing-page .btn-primary:hover { background-color: var(--color-primary-800); }
 .landing-page .btn-outline { color: var(--color-primary-700); border-color: var(--color-primary-700); }
-.landing-page .btn { white-space: nowrap; }
+/* auth.css restyles `.btn-primary` globally (width, margin, font...) and stays loaded after
+   visiting /login, so the landing buttons state their own values */
+.landing-page .btn {
+    width: auto;
+    margin: 0;
+    border-radius: var(--radius-xl);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+}
+.landing-page .btn-lg { font-size: var(--font-size-lg); }
+.landing-page .btn-sm { padding: var(--space-2) var(--space-4); font-size: var(--font-size-sm); }
 
 /* ---------- Header ---------- */
 .landing-header {
@@ -91,6 +101,8 @@
 }
 
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+/* Both buttons always share one size, side by side or stacked */
+.landing-page .hero-actions .btn { flex: 0 0 auto; width: 232px; padding-inline: var(--space-4); }
 
 .hero-visual { position: relative; padding-bottom: var(--space-8); }
 
@@ -262,7 +274,7 @@
 .plan { padding: var(--space-8); border-radius: var(--radius-2xl); background: white; }
 .plan h3 { font-size: var(--font-size-2xl); }
 .plan-quota { font-size: var(--font-size-lg); }
-.plan-ask { width: 100%; margin-top: var(--space-6); }
+.landing-page .plan-ask { width: 100%; margin-top: var(--space-6); }
 .plan-price { padding-top: var(--space-6); }
 .plan-price strong { font-size: var(--font-size-4xl); color: var(--color-neutral-900); }
 .landing-page .plans-note { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-6); }
@@ -326,11 +338,16 @@
 
 @media (max-width: 640px) {
     .inside-grid, .inside-progress, .inside-quran, .plans { grid-template-columns: 1fr; }
-    .hero-actions .btn { flex: 1 1 100%; }
+    .landing-page .hero-actions .btn { width: 100%; }
     .plan { padding: var(--space-6); }
     .attendance { grid-template-columns: repeat(4, 1fr); }
     .att { aspect-ratio: auto; height: 44px; }
     .landing-page .header-actions .btn { padding-inline: var(--space-3); }
+}
+
+/* Very small phones: the hero right below already has the signup button */
+@media (max-width: 345px) {
+    .landing-page .header-signup { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

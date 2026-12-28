@@ -1,5 +1,16 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "schedules": {
+    "quota-check": {
+      "schedule": "0 */3 * * *",
+      "timezone": "Africa/Cairo",
+      "path": "/api/quota-check",
+      "requestMethod": "GET"
+    }
+  }
 }

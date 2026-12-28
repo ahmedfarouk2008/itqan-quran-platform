@@ -5,5 +5,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['firestore-tests/**/*.test.ts'],
+    // The files share one emulator database and clear it between tests.
+    fileParallelism: false,
   },
 });

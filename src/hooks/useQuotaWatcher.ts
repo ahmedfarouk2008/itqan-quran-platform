@@ -2,14 +2,16 @@ import { useEffect, useRef } from 'react';
 import { db, Profile, Session } from '../lib/firebase';
 import { collection, getDocs, query, where, updateDoc, doc } from 'firebase/firestore';
 import { computeQuotaUsage } from '../utils/subscriptionQuota';
+import { buildQuotaAlerts, QUOTA_ALERT_TYPE } from '../utils/quotaAlerts';
 import { notificationService } from '../services/notificationService';
 
 // ==============================================
 // Quota Watcher - يكتشف انتهاء جلسات الشهر ويبلّغ الثلاثة أطراف
 // ==============================================
-// There's no Cloud Functions / cron here (no Blaze plan), so this check runs
-// client-side whenever an admin opens the app (see AdminQuotaWatcher) — the first
-// admin to open it after a student crosses their monthly quota is the one whose
+// The scheduled server check (api/quota-check.ts) is what normally sends these.
+// This runs the same check when an admin opens the app (see AdminQuotaWatcher),
+// so alerts go out sooner and still work if the schedule is off. Whichever admin
+// opens it first after a student crosses their monthly quota is the one whose
 // browser fires the update + notifications. `processedRef` just prevents
 // re-firing on every re-render within the same check; the real guard
 // against repeat notifications across visits is `subscription_status` itself.
@@ -45,23 +47,8 @@ export const useQuotaWatcher = (students: Profile[], sessions: Session[], isRead
                         adminIds = snap.docs.map((d) => d.id);
                     }
 
-                    const title = 'انتهاء جلسات الشهر';
-                    const adminMessage = `انتهت جلسات هذا الشهر لدى الطالب ${student.name} (${usage.used}/${usage.quota}). محتاج تأكيد الدفع والتجديد.`;
-
-                    await notificationService.createNotification(
-                        student.id,
-                        'session_reminder',
-                        'انتهت جلساتك لهذا الشهر',
-                        'تم استخدام كل جلسات باقتك لهذا الشهر — تواصل مع الإدارة لتأكيد الدفع والتجديد.',
-                        '/app/sessions'
-                    );
-
-                    if (student.teacher_id) {
-                        await notificationService.createNotification(student.teacher_id, 'session_reminder', title, adminMessage, '/app/students');
-                    }
-
-                    for (const adminId of adminIds) {
-                        await notificationService.createNotification(adminId, 'session_reminder', title, adminMessage, '/app/admin-students');
+                    for (const alert of buildQuotaAlerts(student, usage, adminIds)) {
+                        await notificationService.createNotification(alert.userId, QUOTA_ALERT_TYPE, alert.title, alert.message, alert.link);
                     }
                 } catch (err) {
                     console.error('Error processing quota watcher for student', student.id, err);

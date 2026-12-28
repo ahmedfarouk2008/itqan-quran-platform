@@ -1,4 +1,4 @@
-import { Profile, Session } from '../lib/firebase';
+import type { Profile, Session } from '../lib/firebase';
 
 export const PLAN_QUOTAS: Record<'plan_8' | 'plan_4', number> = { plan_8: 8, plan_4: 4 };
 export const PLAN_LABELS: Record<'plan_8' | 'plan_4', string> = {
@@ -25,10 +25,22 @@ export interface QuotaUsage {
     exceeded: boolean;
 }
 
+// 'YYYY-MM' of a date in the given time zone (the device's own by default).
+export const monthKey = (date: Date, timeZone?: string): string => {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit' }).formatToParts(date);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value;
+    return `${part('year')}-${part('month')}`;
+};
+
 // Sessions counted against the monthly quota: anything scheduled for this
 // calendar month that has actually happened (completed, or confirmed and
 // already past) — cancelled/excused sessions don't eat into the quota.
-export const computeQuotaUsage = (student: Profile, sessions: Session[], now: Date = new Date()): QuotaUsage | null => {
+export const computeQuotaUsage = (
+    student: Profile,
+    sessions: Session[],
+    now: Date = new Date(),
+    { timeZone, month = monthKey(now, timeZone) }: { timeZone?: string; month?: string } = {},
+): QuotaUsage | null => {
     if (!student.subscription) return null;
     const quota = PLAN_QUOTAS[student.subscription.plan];
 
@@ -36,8 +48,8 @@ export const computeQuotaUsage = (student: Profile, sessions: Session[], now: Da
         .filter((s) => {
             if (s.student_id !== student.id) return false;
             const d = new Date(s.scheduled_at);
-            if (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) return false;
-            return s.status === 'مكتملة' || (s.status === 'مؤكدة' && d < now);
+            const happened = s.status === 'مكتملة' || (s.status === 'مؤكدة' && d < now);
+            return happened && monthKey(d, timeZone) === month;
         })
         .map((s) => new Date(s.scheduled_at));
 

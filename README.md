@@ -64,7 +64,7 @@ npm run dev
 | `npm run dev` | تشغيل نسخة التطوير |
 | `npm run build` | فحص الأنواع وبناء نسخة النشر |
 | `npm test` | اختبارات التطبيق |
-| `npm run test:rules` | اختبارات صلاحيات Firestore على محاكي محلي (يحتاج Java وFirebase CLI) |
+| `npm run test:rules` | اختبارات صلاحيات Firestore والفحص المجدول على محاكي محلي (يحتاج Java وFirebase CLI) |
 
 ## النشر
 
@@ -87,6 +87,7 @@ src/
 ├── services/       # الإشعارات وبيانات تسجيل الدخول
 ├── styles/         # ملفات CSS
 └── utils/          # الباقات، إحصاءات الجلسات، شروط كلمة المرور
+api/, server/       # الفحص المجدول لانتهاء الباقات
 firestore.rules     # صلاحيات قاعدة البيانات لكل دور
 firestore-tests/    # اختبارات الصلاحيات
 ```
@@ -95,7 +96,16 @@ firestore-tests/    # اختبارات الصلاحيات
 
 ## تنبيه انتهاء الباقة
 
-لا يوجد خادم يعمل في الخلفية. الطالب والمعلم يظهر لهما التنبيه داخل صفحة التقدم فور انتهاء الجلسات، أما إشعارات الجرس فتُرسل عندما يفتح أي أدمن المنصة.
+Vercel Schedules يستدعي `api/quota-check.ts` كل ٣ ساعات (بتوقيت القاهرة). الفحص يحدد الطلاب الذين انتهت جلسات باقتهم، ويرسل إشعارًا للطالب ومعلمه وكل الأدمن مرة واحدة حتى يتأكد التجديد. ونفس الفحص يعمل أيضًا عندما يفتح أي أدمن المنصة.
+
+يحتاج متغيرين في Vercel (Settings ← Environment Variables، بيئة Production فقط):
+
+| المتغير | القيمة |
+|---|---|
+| `CRON_SECRET` | نص عشوائي طويل، مثلًا ناتج `openssl rand -hex 32` |
+| `FIREBASE_SERVICE_ACCOUNT` | محتوى ملف JSON من Firebase Console ← Project settings ← Service accounts ← Generate new private key |
+
+مفتاح الخدمة يتخطى كل صلاحيات Firestore: لا يُرفع على GitHub ولا يوضع في متغير يبدأ بـ `VITE_`. بعد إضافة المتغيرات أو تغييرها لازم إعادة نشر (Redeploy).
 
 ## الترخيص
 

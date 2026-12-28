@@ -45,7 +45,9 @@
     }
   },
   "include": [
-    "src"
+    "src",
+    "api",
+    "server"
   ],
   "references": [
     {
